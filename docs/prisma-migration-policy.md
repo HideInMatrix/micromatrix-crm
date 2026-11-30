@@ -130,7 +130,17 @@ GitHub Tag workflow `.github/workflows/release-docker.yml` 负责构建并推送
 
 正式环境 destructive migration 仍必须针对目标数据库单独做只读 precheck。部署完成后，应连接目标数据库再次执行 `pnpm db:status` 与 `pnpm db:verify`，确认 marker、migration graph 和真实 schema 一致。
 
-## 10. 审计原则
+## 10. 2026-11-30 基线重整与升级边界
+
+本次专项将原 27 个 migration package / 27 个 snapshot 合并为从 `@empty` 生成的 `20261130T0349_current_baseline`（412 项操作）。最终 storage hash 保持 `d42f976229912985a97851f800785770ca8d00dab8243e56e5466526e1030df5`，不修改 Contract、租户设计、应用代码或数据库 marker。旧 graph 仍可从 Git 提交 `82cb26e79785d8dfb3f22a94722251475ca02b18` 恢复。此为一次性基线切换，不改变今后只追加 forward migration 的规则。
+
+- 空库：按第 5 节部署并执行 Seed。隔离 PostgreSQL 18 已验证新 baseline 的 migration check、status、strict verify 与 Seed。
+- 已有库：发布前使用**旧版本 graph** 执行 status、verify，确认已达到上述完整 storage hash 并备份；再切换新 graph。隔离实验确认该 hash 的旧库执行新 graph `db migrate` 为零操作，业务数据未变化，无需 sign 或手工改 marker。实际线上库仍需独立验证。
+- 更早 marker 的数据库：禁止直接部署新 baseline；先用旧 graph 升级到上述 hash，验证通过后再切换。禁止通过删除 marker、reset、db push 或强制 sign 跳过历史数据迁移。无法确定状态时停止部署。
+- 已知历史结构差异：旧 graph 初始化的 `public.plans.price` 存在 `DEFAULT 0`，当前 Contract 并未声明该默认值。新 baseline 严格匹配 Contract；旧库普通 verify 通过，但 `--strict` 报出该额外默认值。本次不修改旧库或 Contract；Seed 显式提供 price。其余 schema dump 差异为字段物理排列顺序和等价 text 默认值的 cast。不得借重整擅自清除该历史默认值。
+- 回滚：本次 graph 切换本身没有业务 DDL；若未执行后续新迁移，可恢复上述 Git 版本的 graph 和镜像并验证 marker。若已发生后续结构变更，必须另行评估迁移路径，不能简单回滚镜像。
+
+## 11. 审计原则
 
 - migration from/to contract、migration hash、operation list 和 precheck 结果属于发布审计证据。
 - 不允许手工修改数据库 marker/ref 来绕过 schema drift。

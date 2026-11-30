@@ -35,6 +35,8 @@ Workflow 会分别构建 API 与 Migration 的 amd64 / arm64 镜像并发布多�
 
 Migration 是一次性服务；Migration 成功后，Compose 才允许 API、Worker 和 Web 按依赖启动。Migration 命令、contract 与 graph 的维护规则见 [Prisma Migration 规范](./prisma-migration-policy.md)。
 
+2026-11-30 基线重整：从这一版起，新数据库直接从统一 baseline 初始化。已有数据库必须先以旧 graph 验证当前 marker 已达到 `d42f976229912985a97851f800785770ca8d00dab8243e56e5466526e1030df5`，并完成备份；未达到的先使用旧版本完成历史迁移。符合目标 hash 的数据库切换后不重复执行结构迁移，不需要删除 marker 或重新 sign。目标库实际状态仍需在发布前核实，详见 [基线切换与回滚边界](./prisma-migration-policy.md#10-2026-11-30-基线重整与升级边界)。
+
 ## 4. 本地发布构建验证
 
 ```bash
