@@ -39,7 +39,6 @@ bugs/
 /apps/api/scripts/
 
 # Workbench / Browser 验收运行时产物，仅用于本地验证，不纳入 Git
-/.micromatrix-workbench/
 /.tmp/
 
 # Prisma skills sync / Agent 编辑器技能目录，仅本地使用，不纳入 Git
@@ -47,6 +46,22 @@ bugs/
 /.claude/
 /.cursor/
 /.devin/
+/.faber/
 
 # 本地性能压测平台及全部测试产物，不纳入 Git
 /tools/load-test/
+
+# 本地测试源码、测试目录及报告，不纳入 Git
+test/
+tests/
+__tests__/
+*.test.*
+*.spec.*
+test_*
+test-*
+*_test.*
+*-test.*
+test-results/
+coverage/
+.pytest_cache/
+__pycache__/
