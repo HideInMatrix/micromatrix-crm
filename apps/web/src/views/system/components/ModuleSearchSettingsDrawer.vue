@@ -111,7 +111,6 @@ function add(kind: 'field' | 'preset_select') {
       id: crypto.randomUUID(),
       kind,
       label: '快捷筛选',
-      placeholder: '全部',
       options: [],
     })
   } else {
@@ -138,7 +137,6 @@ function addFieldSelect() {
     kind: 'field',
     label: first.label,
     fieldKey: first.key,
-    placeholder: '全部',
     operator: 'eq',
   }
   config.value.items.push(item)

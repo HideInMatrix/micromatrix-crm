@@ -7,7 +7,7 @@ import type {
   QuickSearchQueryGroup,
 } from '@micromatrix/shared'
 import { computed, reactive } from 'vue'
-import { buildQuickSearchPayload } from '@/utils/quick-search-query'
+import { buildQuickSearchPayload, getQuickSearchOptions } from '@/utils/quick-search-query'
 
 const props = defineProps<{
   config: ModuleQuickSearchConfig
@@ -29,11 +29,6 @@ const visibleItems = computed(() =>
 function fieldOf(item: QuickSearchItem) {
   return fieldMap.value.get(item.fieldKey ?? '')
 }
-function choices(item: QuickSearchItem) {
-  return (
-    fieldOf(item)?.options?.map((option) => ({ value: option.value, label: option.label })) ?? []
-  )
-}
 
 function submit() {
   emit('search', buildQuickSearchPayload(props.config, props.fields, values))
@@ -49,29 +44,16 @@ function reset() {
     <div v-for="item in visibleItems" :key="item.id" class="module-quick-search__field">
       <span class="module-quick-search__label">{{ item.label }}</span>
       <el-select
-        v-if="item.kind === 'preset_select'"
+        v-if="
+          item.kind === 'preset_select' || ['select', 'radio'].includes(fieldOf(item)?.type ?? '')
+        "
         v-model="values[item.id]"
         class="module-quick-search__select h-[38px]"
         clearable
-        :placeholder="item.placeholder || '全部'"
-      >
-        <el-option label="全部" value="" />
-        <el-option
-          v-for="option in item.options ?? []"
-          :key="option.id"
-          :label="option.label"
-          :value="option.id"
-        />
-      </el-select>
-      <el-select
-        v-else-if="item.kind === 'field' && ['select', 'radio'].includes(fieldOf(item)?.type ?? '')"
-        v-model="values[item.id]"
-        class="module-quick-search__select h-[38px]"
-        clearable
-        :placeholder="item.placeholder || '全部'"
+        :placeholder="item.placeholder || '请选择'"
       >
         <el-option
-          v-for="option in choices(item)"
+          v-for="option in getQuickSearchOptions(item, fieldOf(item))"
           :key="option.value"
           :label="option.label"
           :value="option.value"

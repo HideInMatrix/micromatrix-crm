@@ -6,7 +6,7 @@ import type {
   QuickSearchItem,
   QuickSearchQueryGroup,
 } from '@micromatrix/shared'
-import { buildQuickSearchPayload } from '@micromatrix/frontend-shared'
+import { buildQuickSearchPayload, getQuickSearchOptions } from '@micromatrix/frontend-shared'
 import type { DropdownMenuInstance, TimePickerColumnType } from 'vant'
 import { computed, reactive, ref } from 'vue'
 import MobileDrawer from '@/components/MobileDrawer.vue'
@@ -52,13 +52,7 @@ function isInputItem(item: QuickSearchItem) {
   return item.kind === 'field' && !isDropdownItem(item) && !isDateItem(item)
 }
 function choices(item: QuickSearchItem) {
-  if (item.kind === 'preset_select') {
-    return (item.options ?? []).map((option) => ({ label: option.label, value: option.id }))
-  }
-  return (fieldOf(item)?.options ?? []).map((option) => ({
-    label: option.label,
-    value: option.value,
-  }))
+  return getQuickSearchOptions(item, fieldOf(item))
 }
 function displayLabel(item: QuickSearchItem) {
   return choices(item).find((option) => option.value === values[item.id])?.label ?? item.label
@@ -282,7 +276,11 @@ const timeColumns: TimePickerColumnType[] = ['hour', 'minute']
       :title="dateTarget?.label ?? '选择日期'"
       height="auto"
       max-height="calc(100dvh - 88px)"
-      @update:show="(opened) => { if (!opened) dateTarget = null }"
+      @update:show="
+        (opened) => {
+          if (!opened) dateTarget = null
+        }
+      "
     >
       <template #actions>
         <div class="flex items-center gap-[8px]">
@@ -294,7 +292,8 @@ const timeColumns: TimePickerColumnType[] = ['hour', 'minute']
                 ? confirmDate({ selectedValues: datePickerValues })
                 : confirmTime({ selectedValues: timePickerValues })
             "
-          >确定</van-button>
+            >确定</van-button
+          >
         </div>
       </template>
       <van-date-picker

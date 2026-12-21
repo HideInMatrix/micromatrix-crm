@@ -2,8 +2,17 @@ import type {
   FieldVO,
   FilterCondition,
   ModuleQuickSearchConfig,
+  QuickSearchItem,
   QuickSearchQueryGroup,
 } from '@micromatrix/shared'
+
+/** 下拉只展示配置项，清空筛选由各端控件处理。 */
+export function getQuickSearchOptions(item: QuickSearchItem, field?: FieldVO) {
+  if (item.kind === 'preset_select') {
+    return (item.options ?? []).map(({ label, id }) => ({ label, value: id }))
+  }
+  return (field?.options ?? []).map(({ label, value }) => ({ label, value }))
+}
 
 /** 每个输入框使用同一关键字；多字段在组内 OR，不同输入框/预设之间 AND。 */
 export function buildQuickSearchPayload(
