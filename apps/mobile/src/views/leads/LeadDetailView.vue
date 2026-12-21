@@ -19,7 +19,7 @@ import { useAuthStore } from '@/stores/auth'
 import { showActionConfirm } from '@/utils/dialog'
 import { showSuccessFeedback } from '@/utils/feedback'
 
-const defaultAvatar = `${import.meta.env.BASE_URL}images/user.png`
+const defaultAvatar = `${import.meta.env.BASE_URL}images/client.png`
 type HistoryTab = 'record' | 'change'
 
 const route = useRoute()

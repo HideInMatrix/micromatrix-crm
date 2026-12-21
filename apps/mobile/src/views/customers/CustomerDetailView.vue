@@ -24,7 +24,7 @@ import { showSuccessFeedback } from '@/utils/feedback'
 import { fetchFields, getCustomer, pageFollowUps } from '@/api/mobile'
 import { useAuthStore } from '@/stores/auth'
 
-const defaultAvatar = `${import.meta.env.BASE_URL}images/user.png`
+const defaultAvatar = `${import.meta.env.BASE_URL}images/client.png`
 type DetailTab = 'record' | 'change'
 
 const route = useRoute()
