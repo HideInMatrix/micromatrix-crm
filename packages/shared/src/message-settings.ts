@@ -125,6 +125,20 @@ export interface MessageDeliveryVO {
   updatedAt: string
 }
 
+export type DeliveryLogChannel = MessageDeliveryVO['channel'] | 'SYSTEM'
+export type DeliveryLogStatus = MessageDeliveryStatus | 'READ' | 'UNREAD'
+
+export interface DeliveryLogVO extends Omit<
+  MessageDeliveryVO,
+  'channel' | 'status' | 'updatedAt' | 'eventName' | 'attempts' | 'maxAttempts'
+> {
+  channel: DeliveryLogChannel
+  status: DeliveryLogStatus
+  readAt: string | null
+  attempts: number | null
+  maxAttempts: number | null
+}
+
 const MODULE_NAMES: Record<MessageTaskModule, string> = {
   CUSTOMER: '客户管理',
   CLUE: '线索管理',

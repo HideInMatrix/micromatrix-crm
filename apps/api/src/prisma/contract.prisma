@@ -1490,6 +1490,7 @@ namespace public {
     @@index([tenantId, status, nextAttemptAt], map: "message_deliveries_tenantId_status_nextAttemptAt_idx")
     @@index([tenantId, userId, createdAt], map: "message_deliveries_tenantId_userId_createdAt_idx")
     @@index([channel, status, nextAttemptAt, createdAt], map: "message_deliveries_channel_status_due_idx")
+    @@index([tenantId, createdAt, id], map: "message_deliveries_tenant_created_id_idx")
     @@map("message_deliveries")
   }
 
@@ -1544,6 +1545,7 @@ namespace public {
     @@index([tenantId, sourceType, sourceId], map: "notifications_tenantId_sourceType_sourceId_idx")
     @@index([tenantId, userId, readAt], map: "notifications_tenantId_userId_readAt_idx")
     @@index([tenantId, userId, sourceType, sourceId], map: "notifications_tenantId_userId_sourceType_sourceId_key", unique: true)
+    @@index([tenantId, createdAt, id], map: "notifications_tenant_created_id_idx")
     @@map("notifications")
   }
 
@@ -1579,6 +1581,10 @@ namespace public {
     retentionDays        Int?
     loginRetentionDays   Int?
     eventRetentionDays   Int?
+    deliveryRetentionDays Int             @default(0)
+    deliveryLastCleanupAt Timestamptz(3)?
+    deliveryLastCleanupDeleted Int        @default(0)
+    deliveryLastCleanupSource pg.enum(OperationLogCleanupSource)?
     loginLastCleanupAt      Timestamptz(3)?
     loginLastCleanupDeleted Int             @default(0)
     loginLastCleanupSource  pg.enum(OperationLogCleanupSource)?
@@ -1593,6 +1599,7 @@ namespace public {
 
     @@check(expression: "\"loginRetentionDays\" IS NULL OR \"loginRetentionDays\" = 0 OR \"loginRetentionDays\" BETWEEN 30 AND 3650", name: "operation_log_settings_login_retention_rule")
     @@check(expression: "\"eventRetentionDays\" IS NULL OR \"eventRetentionDays\" = 0 OR \"eventRetentionDays\" BETWEEN 30 AND 3650", name: "operation_log_settings_event_retention_rule")
+    @@check(expression: "\"deliveryRetentionDays\" = 0 OR \"deliveryRetentionDays\" BETWEEN 30 AND 3650", name: "operation_log_settings_delivery_retention_rule")
     @@map("operation_log_settings")
   }
 

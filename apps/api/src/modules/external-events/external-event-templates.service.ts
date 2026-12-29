@@ -174,9 +174,10 @@ export class ExternalEventTemplatesService {
         .flatMap((f) => [f.id, f.key]),
     ])
     const writableCustomer = new Map(
-      customerFields
-        .filter((f) => !f.hidden && !f.system && !['formula', 'sub_product'].includes(f.type))
-        .flatMap((f) => [[f.key, f] as const, [f.id, f] as const]),
+      externalEventWritableFormFields(customerFields, 'update', 'customer').flatMap((f) => [
+        [f.key, f] as const,
+        [f.id, f] as const,
+      ]),
     )
     const matchKeys = new Set<string>()
     const matchedTargets = new Set<string>()
@@ -353,7 +354,7 @@ export class ExternalEventTemplatesService {
         const field = formWritableFields.find((candidate) => candidate.key === item.fieldKey)
         const expectedType =
           item.fieldKey === EXTERNAL_EVENT_LEAD_CONTACT_FIELD_KEY ? 'text' : 'phone'
-        if (!field || field.hidden || !field.system || field.type !== expectedType)
+        if (!field || !field.system || field.type !== expectedType)
           throw new BadRequestException(`线索系统字段不可用：${item.fieldKey}`)
         if (targets.has(field.key))
           throw new BadRequestException(`线索系统字段重复映射：${field.label}`)
@@ -599,7 +600,7 @@ export class ExternalEventTemplatesService {
         ? await this.resolveMember(user, normalizedValue, mapping.provider ?? 'CRM')
         : this.mapExternalFieldValue(normalizedValue, mapping, field)
     }
-    const normalizedSet = await this.customers.normalizeWritableDynamicFields(user, set)
+    const normalizedSet = await this.customers.normalizeWritableDynamicFields(user, set, 'template')
 
     return {
       flow,
@@ -1044,14 +1045,14 @@ export class ExternalEventTemplatesService {
       if (flow.action === 'update') {
         if (!resolved) throw new BadRequestException('没有定位结果')
         if (resolved.kind === 'CUSTOMER')
-          await this.customers.prepareDynamicFieldUpdate(user, resolved.customerId, set)
+          await this.customers.prepareDynamicFieldUpdate(user, resolved.customerId, set, 'template')
         else await this.leads.prepareExternalDynamicFieldUpdate(user, resolved.leadId, set)
       } else if (flow.action === 'convert') {
         if (!resolved || resolved.kind !== 'LEAD') throw new BadRequestException('转换目标不是线索')
         if (!hasPermission(user.permissions, 'lead:convert'))
           throw new ForbiddenException('缺少线索转化权限')
         const values = Object.keys(set).length
-          ? await this.customers.normalizeWritableDynamicFields(user, set)
+          ? await this.customers.normalizeWritableDynamicFields(user, set, 'template')
           : {}
         await this.leads.prepareResolvedLeadConversion(
           user,
@@ -1101,7 +1102,7 @@ export class ExternalEventTemplatesService {
         throw new ForbiddenException('外部事件调用账号缺少线索转化权限')
       }
       const values = Object.keys(prepared.set).length
-        ? await this.customers.normalizeWritableDynamicFields(user, prepared.set)
+        ? await this.customers.normalizeWritableDynamicFields(user, prepared.set, 'template')
         : {}
       await this.leads.prepareResolvedLeadConversion(
         user,
@@ -1119,6 +1120,7 @@ export class ExternalEventTemplatesService {
         user,
         prepared.resolved.customerId,
         prepared.set,
+        'template',
       )
     }
     return {

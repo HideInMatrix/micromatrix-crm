@@ -272,7 +272,12 @@ export class ExternalEventsService {
       if (resolved.kind === 'CUSTOMER') {
         const prepared =
           template.config.actions.updateCustomer && Object.keys(set).length
-            ? await this.customers.prepareDynamicFieldUpdate(user, resolved.customerId, set)
+            ? await this.customers.prepareDynamicFieldUpdate(
+                user,
+                resolved.customerId,
+                set,
+                'template',
+              )
             : null
         const inbox = await this.prisma.client.transaction(async (tx) => {
           if (prepared)
@@ -321,7 +326,7 @@ export class ExternalEventsService {
         throw new ForbiddenException('外部事件调用账号缺少线索转化权限')
       }
       const customerSet = Object.keys(set).length
-        ? await this.customers.normalizeWritableDynamicFields(user, set)
+        ? await this.customers.normalizeWritableDynamicFields(user, set, 'template')
         : {}
       const prepared = await this.leads.prepareResolvedLeadConversion(
         user,
@@ -406,6 +411,7 @@ export class ExternalEventsService {
           user,
           resolved.customerId,
           set,
+          'template',
         )
         const inbox = await this.prisma.client.transaction(async (tx) => {
           await this.customers.applyPreparedDynamicFieldUpdateInTransaction(user, prepared, tx)
@@ -457,7 +463,7 @@ export class ExternalEventsService {
         prepare(async () => {
           const values = Object.keys(set).length
             ? await perf.measure('prepare_normalize_fields', () =>
-                this.customers.normalizeWritableDynamicFields(user, set),
+                this.customers.normalizeWritableDynamicFields(user, set, 'template'),
               )
             : {}
           return this.leads.prepareResolvedLeadConversion(

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { externalEventWritableFormFields } from '@micromatrix/shared'
 import type {
   ExternalEventTemplateInput,
   ExternalEventTemplateVO,
@@ -67,9 +68,7 @@ const matchFields = computed(() => {
     })
 })
 const customerWritable = computed(() =>
-  customerFields.value.filter(
-    (f) => !f.hidden && !f.system && !['formula', 'sub_product'].includes(f.type),
-  ),
+  externalEventWritableFormFields(customerFields.value, 'update', 'customer'),
 )
 
 function sample() {
@@ -385,7 +384,7 @@ function changeSource(item: ExternalEventTemplateConfig['fields'][number]) {
                   (f) => mapping.source !== 'leadOwner' || f.type === 'member',
                 )"
                 :key="field.id"
-                :label="`${field.label}（${field.key}）`"
+                :label="`${field.label}${field.hidden ? '（已隐藏）' : ''}（${field.key}）`"
                 :value="field.key"
               />
             </el-select>

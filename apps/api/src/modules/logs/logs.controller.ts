@@ -43,7 +43,7 @@ export class LogsController {
   @Put('settings')
   @RequirePermissions('system:log:update')
   @LogOperation('systemLog', 'updateRetention')
-  @ApiOperation({ summary: '更新操作日志保留策略' })
+  @ApiOperation({ summary: '按日志分类更新保留策略' })
   updateSettings(
     @CurrentUser() user: AuthUser,
     @Body() body: UpdateOperationLogSettingDto,

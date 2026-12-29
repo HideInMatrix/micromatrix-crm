@@ -12,6 +12,7 @@ import { extractErrorMessage } from '@/api/http'
 import { logApi } from '@/api/system'
 import { useAuthStore } from '@/stores/auth'
 import { operationActionLabel, operationModuleLabel } from '@/utils/operation-log-label'
+import DeliveryLogTable from './components/DeliveryLogTable.vue'
 
 interface ChangeRow {
   field: string
@@ -22,18 +23,32 @@ interface ChangeRow {
 const auth = useAuthStore()
 const canManagePolicy = computed(() => auth.hasPerm('system:log:update'))
 const route = useRoute()
-const showOperations = computed(() => route.path !== '/system/logs/login')
-const showExternalEvents = computed(() => route.path === '/system/logs/external-events')
-const policyCategory = computed<LogCategory>(() =>
-  route.path === '/system/logs/login' ? 'login' : showExternalEvents.value ? 'event' : 'operation',
+const policyCategory = computed<LogCategory>(() => {
+  switch (route.path) {
+    case '/system/logs/login':
+      return 'login'
+    case '/system/logs/external-events':
+      return 'event'
+    case '/system/logs/deliveries':
+      return 'delivery'
+    default:
+      return 'operation'
+  }
+})
+const showOperations = computed(
+  () => policyCategory.value === 'operation' || policyCategory.value === 'event',
 )
-const policyLabel = computed(() =>
-  policyCategory.value === 'login'
-    ? '登录日志'
-    : policyCategory.value === 'event'
-      ? '事件日志'
-      : '操作日志',
+const showExternalEvents = computed(() => policyCategory.value === 'event')
+const policyLabel = computed(
+  () =>
+    ({
+      login: '登录日志',
+      event: '事件日志',
+      operation: '操作日志',
+      delivery: '第三方投递日志',
+    })[policyCategory.value],
 )
+const deliveryTable = ref<InstanceType<typeof DeliveryLogTable> | null>(null)
 
 const opLoading = ref(false)
 const opItems = ref<OperationLogVO[]>([])
@@ -141,14 +156,15 @@ async function openOperationDetail(id: string) {
 function applyPolicy(data: OperationLogSettingVO) {
   policy.value = data
   policyForm.permanent = data.permanent
-  policyForm.retentionDays = data.retentionDays ?? data.defaultRetentionDays
+  policyForm.retentionDays = data.retentionDays ?? 180
 }
 
 async function loadPolicy() {
   policyLoading.value = true
   try {
-    const { data } = await logApi.settings(policyCategory.value)
-    applyPolicy(data)
+    const category = policyCategory.value
+    const { data } = await logApi.settings(category)
+    if (category === policyCategory.value) applyPolicy(data)
   } catch (error) {
     ElMessage.error(extractErrorMessage(error))
   } finally {
@@ -162,14 +178,16 @@ async function openPolicy() {
 }
 
 async function savePolicy() {
+  const category = policyCategory.value
   policySaving.value = true
   try {
     const { data } = await logApi.updateSettings(
       {
         retentionDays: policyForm.permanent ? null : policyForm.retentionDays,
       },
-      policyCategory.value,
+      category,
     )
+    if (category !== policyCategory.value) return
     applyPolicy(data)
     ElMessage.success('日志保留策略已更新')
   } catch (error) {
@@ -180,7 +198,8 @@ async function savePolicy() {
 }
 
 async function runCleanup() {
-  if (policy.value?.permanent) return
+  if (!policy.value || policy.value.permanent) return
+  const category = policyCategory.value
   try {
     await ElMessageBox.confirm(
       `将只清理当前组织超过 ${policy.value?.retentionDays ?? policyForm.retentionDays} 天的${policyLabel.value}，其他日志不会受到影响。是否继续？`,
@@ -191,16 +210,23 @@ async function runCleanup() {
     return
   }
 
+  if (category !== policyCategory.value) return
   cleanupRunning.value = true
   try {
-    const { data } = await logApi.cleanup(policyCategory.value)
+    const { data } = await logApi.cleanup(category)
+    if (category !== policyCategory.value) return
     applyPolicy(data.setting)
     ElMessage.success(
       data.skipped ? '当前策略为永久保留，未执行删除' : `已清理 ${data.deleted} 条过期日志`,
     )
-    opQuery.page = 1
-    loginQuery.page = 1
-    await Promise.all([loadOperations(), loadLogins()])
+    if (category === 'delivery') await deliveryTable.value?.refresh()
+    else if (showOperations.value) {
+      opQuery.page = 1
+      await loadOperations()
+    } else {
+      loginQuery.page = 1
+      await loadLogins()
+    }
   } catch (error) {
     ElMessage.error(extractErrorMessage(error))
   } finally {
@@ -209,6 +235,8 @@ async function runCleanup() {
 }
 
 async function clearAllOperations() {
+  const category = policyCategory.value
+  if (category !== 'event' && category !== 'operation') return
   try {
     await ElMessageBox.prompt(
       `将永久删除当前组织全部${policyLabel.value}。当前查询结果显示 ${opTotal.value} 条，实际数量以服务端为准。其他类别日志不受影响。此操作不可恢复。请输入“清空”确认。`,
@@ -226,9 +254,11 @@ async function clearAllOperations() {
     return
   }
 
+  if (category !== policyCategory.value) return
   clearAllRunning.value = true
   try {
-    const { data } = await logApi.clearAll(policyCategory.value === 'event' ? 'event' : 'operation')
+    const { data } = await logApi.clearAll(category)
+    if (category !== policyCategory.value) return
     ElMessage.success(`已清空 ${data.deleted} 条${policyLabel.value}`)
     opQuery.page = 1
     detailVisible.value = false
@@ -247,7 +277,7 @@ function loadCurrentLogPage() {
   policyVisible.value = false
   policy.value = null
   if (showOperations.value) void loadOperations()
-  else void loadLogins()
+  else if (policyCategory.value === 'login') void loadLogins()
 }
 
 function formatTime(value: string | null | undefined) {
@@ -272,7 +302,12 @@ watch(() => route.path, loadCurrentLogPage)
 
 <template>
   <el-card shadow="never">
-    <template v-if="showOperations">
+    <DeliveryLogTable
+      v-if="policyCategory === 'delivery'"
+      ref="deliveryTable"
+      @policy="openPolicy"
+    />
+    <template v-else-if="showOperations">
       <div class="mb-3 flex items-center justify-between gap-3">
         <el-input
           v-model="opQuery.keyword"
@@ -455,11 +490,6 @@ watch(() => route.path, loadCurrentLogPage)
           <el-descriptions-item label="当前策略">
             {{ policy.permanent ? '永久保留' : `${policy.retentionDays} 天` }}
           </el-descriptions-item>
-          <el-descriptions-item label="策略来源">
-            {{
-              policy.configured ? '当前组织自定义' : `部署默认（${policy.defaultRetentionDays} 天）`
-            }}
-          </el-descriptions-item>
           <el-descriptions-item label="最近清理">{{
             formatTime(policy.lastCleanupAt)
           }}</el-descriptions-item>
@@ -473,9 +503,9 @@ watch(() => route.path, loadCurrentLogPage)
 
         <el-alert
           :title="
-            '当前只设置' +
-            policyLabel +
-            '的保留期限，其他日志类型可以分别配置。每天 04:15（服务端时区）自动检查过期记录；无法关联组织的登录记录按照部署默认保留期清理。'
+            policyCategory === 'delivery'
+              ? '每天 04:15 检查企业微信、钉钉和飞书投递。仅清理超过保留期限的成功或已终止记录，保留未归档的聚合消息。不会删除员工的站内消息。'
+              : `每天 04:15（服务端时区）自动清理当前组织过期的${policyLabel}。`
           "
           type="info"
           :closable="false"
@@ -515,7 +545,7 @@ watch(() => route.path, loadCurrentLogPage)
               <el-button
                 type="warning"
                 plain
-                :disabled="policy.permanent || clearAllRunning"
+                :disabled="policy.permanent || clearAllRunning || policySaving"
                 :loading="cleanupRunning"
                 @click="runCleanup"
               >

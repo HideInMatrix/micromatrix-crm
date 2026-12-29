@@ -891,7 +891,11 @@ export class CustomersService {
   }
 
   /** 将外部 field id/key 归一成当前 Customer 表单的稳定动态字段 key。 */
-  async normalizeWritableDynamicFields(user: AuthUser, input: Record<string, unknown>) {
+  async normalizeWritableDynamicFields(
+    user: AuthUser,
+    input: Record<string, unknown>,
+    source: 'direct' | 'template' = 'direct',
+  ) {
     const entries = Object.entries(input)
     if (entries.length === 0) throw new BadRequestException('至少需要一个客户更新字段')
     const fields = await this.metadata.listFields(user.tenantId, MODULE)
@@ -905,7 +909,9 @@ export class CustomersService {
       if (field.system) {
         throw new BadRequestException(`系统字段「${field.label}」不允许通过动态更新写入`)
       }
-      if (field.hidden) throw new BadRequestException(`「${field.label}」当前不可编辑`)
+      // Only configured event mappings may target hidden fields. The direct set API stays restricted.
+      if (field.hidden && source !== 'template')
+        throw new BadRequestException(`「${field.label}」当前不可编辑`)
       if (field.type === 'formula') throw new BadRequestException('计算字段不支持外部写入')
       if (field.type === 'sub_product') throw new BadRequestException('子表格不支持外部写入')
       if (Object.prototype.hasOwnProperty.call(values, field.key)) {
@@ -921,9 +927,14 @@ export class CustomersService {
    * 为需要由调用方统一持有事务的集成场景准备 Customer 动态字段更新。
    * 只接受当前 Customer 表单中的非系统可写字段，并把 field id/key 归一成稳定 key。
    */
-  async prepareDynamicFieldUpdate(user: AuthUser, id: string, input: Record<string, unknown>) {
+  async prepareDynamicFieldUpdate(
+    user: AuthUser,
+    id: string,
+    input: Record<string, unknown>,
+    source: 'direct' | 'template' = 'direct',
+  ) {
     const existing = await this.ensureInScope(user, id, 'customer:update')
-    const values = await this.normalizeWritableDynamicFields(user, input)
+    const values = await this.normalizeWritableDynamicFields(user, input, source)
     const hasChanges = await this.fieldValues.hasChanges(
       user.tenantId,
       'customer',
@@ -966,7 +977,7 @@ export class CustomersService {
       existing = pooled as unknown as Customer
     }
 
-    const values = await this.normalizeWritableDynamicFields(user, input)
+    const values = await this.normalizeWritableDynamicFields(user, input, 'template')
     const [hasChanges, currentValues, completionRule] = await Promise.all([
       this.fieldValues.hasChanges(user.tenantId, 'customer', existing.id, values),
       this.fieldValues.load(user.tenantId, 'customer', [existing.id]),

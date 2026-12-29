@@ -12,7 +12,6 @@ import { messageSettingApi, notificationDedupApi } from '@/api/system'
 import { useAuthStore } from '@/stores/auth'
 import AnnouncementList from './components/AnnouncementList.vue'
 import MessageConfigDrawer from './components/MessageConfigDrawer.vue'
-import MessageDeliveryDrawer from './components/MessageDeliveryDrawer.vue'
 
 interface MessageTableRow extends MessageTaskSettingVO {
   moduleRowspan: number
@@ -29,8 +28,6 @@ const saving = ref(false)
 const groups = ref<MessageTaskGroupVO[]>([])
 const configVisible = ref(false)
 const activeItem = ref<MessageTaskSettingVO | null>(null)
-const deliveryVisible = ref(false)
-const deliveryChannel = ref<'WECOM' | 'DINGTALK' | 'LARK'>('WECOM')
 const weComGate = ref<MessageChannelGateVO | null>(null)
 const dingTalkGate = ref<MessageChannelGateVO | null>(null)
 const larkGate = ref<MessageChannelGateVO | null>(null)
@@ -277,11 +274,6 @@ async function toggleAllLark(value: boolean | string | number) {
   }
 }
 
-function openDeliveries(channel: 'WECOM' | 'DINGTALK' | 'LARK') {
-  deliveryChannel.value = channel
-  deliveryVisible.value = true
-}
-
 function openConfig(row: unknown) {
   activeItem.value = asMessageRow(row)
   configVisible.value = true
@@ -345,15 +337,6 @@ onMounted(() => {
       <div class="flex gap-2">
         <el-button v-if="canUpdate" :loading="dedupCleaning" @click="confirmDedupCleanup">
           清理去重凭据
-        </el-button>
-        <el-button v-if="weComGate?.configured" @click="openDeliveries('WECOM')">
-          企业微信投递记录
-        </el-button>
-        <el-button v-if="dingTalkGate?.configured" @click="openDeliveries('DINGTALK')">
-          钉钉投递记录
-        </el-button>
-        <el-button v-if="larkGate?.configured" @click="openDeliveries('LARK')">
-          飞书投递记录
         </el-button>
       </div>
     </div>
@@ -541,7 +524,6 @@ onMounted(() => {
   <AnnouncementList v-else />
 
   <MessageConfigDrawer v-model="configVisible" :item="activeItem" @saved="load" />
-  <MessageDeliveryDrawer v-model="deliveryVisible" :channel="deliveryChannel" />
 </template>
 
 <style scoped>

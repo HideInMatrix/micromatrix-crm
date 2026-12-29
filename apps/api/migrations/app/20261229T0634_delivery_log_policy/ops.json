@@ -1,0 +1,290 @@
+[
+  {
+    "id": "column.public.operation_log_settings.deliveryLastCleanupAt",
+    "label": "Add column \"deliveryLastCleanupAt\" to \"operation_log_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "deliveryLastCleanupAt",
+        "table": "operation_log_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"deliveryLastCleanupAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "operation_log_settings",
+          "deliveryLastCleanupAt"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"deliveryLastCleanupAt\"",
+        "sql": "ALTER TABLE \"public\".\"operation_log_settings\" ADD COLUMN \"deliveryLastCleanupAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"deliveryLastCleanupAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "operation_log_settings",
+          "deliveryLastCleanupAt"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.operation_log_settings.deliveryLastCleanupDeleted",
+    "label": "Add column \"deliveryLastCleanupDeleted\" to \"operation_log_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "deliveryLastCleanupDeleted",
+        "table": "operation_log_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"deliveryLastCleanupDeleted\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "operation_log_settings",
+          "deliveryLastCleanupDeleted"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"deliveryLastCleanupDeleted\"",
+        "sql": "ALTER TABLE \"public\".\"operation_log_settings\" ADD COLUMN \"deliveryLastCleanupDeleted\" int4 DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"deliveryLastCleanupDeleted\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "operation_log_settings",
+          "deliveryLastCleanupDeleted"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.operation_log_settings.deliveryLastCleanupSource",
+    "label": "Add column \"deliveryLastCleanupSource\" to \"operation_log_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "deliveryLastCleanupSource",
+        "table": "operation_log_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"deliveryLastCleanupSource\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "operation_log_settings",
+          "deliveryLastCleanupSource"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"deliveryLastCleanupSource\"",
+        "sql": "ALTER TABLE \"public\".\"operation_log_settings\" ADD COLUMN \"deliveryLastCleanupSource\" \"OperationLogCleanupSource\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"deliveryLastCleanupSource\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "operation_log_settings",
+          "deliveryLastCleanupSource"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.operation_log_settings.deliveryRetentionDays",
+    "label": "Add column \"deliveryRetentionDays\" to \"operation_log_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "deliveryRetentionDays",
+        "table": "operation_log_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"deliveryRetentionDays\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "operation_log_settings",
+          "deliveryRetentionDays"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"deliveryRetentionDays\"",
+        "sql": "ALTER TABLE \"public\".\"operation_log_settings\" ADD COLUMN \"deliveryRetentionDays\" int4 DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"deliveryRetentionDays\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "operation_log_settings",
+          "deliveryRetentionDays"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.operation_log_settings.operation_log_settings_delivery_retention_rule_16e35ebd",
+    "label": "Add check constraint \"operation_log_settings_delivery_retention_rule_16e35ebd\" on \"operation_log_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "operation_log_settings_delivery_retention_rule_16e35ebd",
+        "table": "operation_log_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"operation_log_settings_delivery_retention_rule_16e35ebd\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "operation_log_settings_delivery_retention_rule_16e35ebd",
+          "public",
+          "\"public\".\"operation_log_settings\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"operation_log_settings_delivery_retention_rule_16e35ebd\"",
+        "sql": "ALTER TABLE \"public\".\"operation_log_settings\" ADD CONSTRAINT \"operation_log_settings_delivery_retention_rule_16e35ebd\" CHECK (\"deliveryRetentionDays\" = 0 OR \"deliveryRetentionDays\" BETWEEN 30 AND 3650)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"operation_log_settings_delivery_retention_rule_16e35ebd\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "operation_log_settings_delivery_retention_rule_16e35ebd",
+          "public",
+          "\"public\".\"operation_log_settings\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.message_deliveries.message_deliveries_tenant_created_id_idx",
+    "label": "Create index \"message_deliveries_tenant_created_id_idx\" on \"message_deliveries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "message_deliveries_tenant_created_id_idx",
+        "table": "message_deliveries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"message_deliveries_tenant_created_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"message_deliveries_tenant_created_id_idx\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"message_deliveries_tenant_created_id_idx\"",
+        "sql": "CREATE INDEX \"message_deliveries_tenant_created_id_idx\" ON \"public\".\"message_deliveries\" (\"tenantId\", \"createdAt\", \"id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"message_deliveries_tenant_created_id_idx\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"message_deliveries_tenant_created_id_idx\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.notifications.notifications_tenant_created_id_idx",
+    "label": "Create index \"notifications_tenant_created_id_idx\" on \"notifications\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "notifications_tenant_created_id_idx",
+        "table": "notifications"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"notifications_tenant_created_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"notifications_tenant_created_id_idx\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"notifications_tenant_created_id_idx\"",
+        "sql": "CREATE INDEX \"notifications_tenant_created_id_idx\" ON \"public\".\"notifications\" (\"tenantId\", \"createdAt\", \"id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"notifications_tenant_created_id_idx\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"notifications_tenant_created_id_idx\""
+        ]
+      }
+    ]
+  }
+]

@@ -2,8 +2,16 @@ import { ApiPropertyOptional } from '@nestjs/swagger'
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator'
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto'
 
-const DELIVERY_STATUSES = ['PENDING', 'SENDING', 'SUCCEEDED', 'FAILED', 'DEAD'] as const
-const DELIVERY_CHANNELS = ['WECOM', 'DINGTALK', 'LARK'] as const
+const DELIVERY_STATUSES = [
+  'PENDING',
+  'SENDING',
+  'SUCCEEDED',
+  'FAILED',
+  'DEAD',
+  'READ',
+  'UNREAD',
+] as const
+const DELIVERY_CHANNELS = ['SYSTEM', 'WECOM', 'DINGTALK', 'LARK'] as const
 
 export class QueryMessageDeliveriesDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: DELIVERY_CHANNELS })

@@ -14,6 +14,7 @@ import {
   LeadVO,
   type MessageTaskEvent,
   PaginatedResult,
+  externalEventWritableFormFields,
   hasPermission,
 } from '@micromatrix/shared'
 import type { AuthUser } from '../../common/auth-user'
@@ -789,9 +790,10 @@ export class LeadsService {
     if (!Object.keys(input).length) throw new BadRequestException('至少指定一个线索字段')
     const fields = await this.metadata.listFields(user.tenantId, 'lead')
     const writable = new Map(
-      fields
-        .filter((f) => !f.hidden && !f.system && !['formula', 'sub_product'].includes(f.type))
-        .flatMap((f) => [[f.id, f] as const, [f.key, f] as const]),
+      externalEventWritableFormFields(fields, 'update', 'lead').flatMap((f) => [
+        [f.id, f] as const,
+        [f.key, f] as const,
+      ]),
     )
     const values: Record<string, unknown> = {}
     for (const [key, value] of Object.entries(input)) {

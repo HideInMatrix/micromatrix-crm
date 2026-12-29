@@ -10,7 +10,10 @@ import type {
   MemberVO,
   MessageTaskConfig,
   MessageChannelGateVO,
-  MessageDeliveryStatus,
+  LogCategory,
+  DeliveryLogChannel,
+  DeliveryLogStatus,
+  DeliveryLogVO,
   MessageDeliveryVO,
   MessageTaskGroupVO,
   MessageTaskSettingVO,
@@ -207,13 +210,11 @@ export const logApi = {
   operations: (params: PageQuery & { module?: string; excludeModule?: string }) =>
     http.get<PaginatedResult<OperationLogVO>>('/logs/operations', { params }),
   operationDetail: (id: string) => http.get<OperationLogDetailVO>(`/logs/operations/${id}`),
-  settings: (category: 'operation' | 'login' | 'event' = 'operation') =>
+  settings: (category: LogCategory = 'operation') =>
     http.get<OperationLogSettingVO>('/logs/settings', { params: { category } }),
-  updateSettings: (
-    data: UpdateOperationLogSettingInput,
-    category: 'operation' | 'login' | 'event' = 'operation',
-  ) => http.put<OperationLogSettingVO>('/logs/settings', data, { params: { category } }),
-  cleanup: (category: 'operation' | 'login' | 'event' = 'operation') =>
+  updateSettings: (data: UpdateOperationLogSettingInput, category: LogCategory = 'operation') =>
+    http.put<OperationLogSettingVO>('/logs/settings', data, { params: { category } }),
+  cleanup: (category: LogCategory = 'operation') =>
     http.post<OperationLogCleanupResultVO>('/logs/cleanup', undefined, { params: { category } }),
   clearAll: (category: 'operation' | 'event' = 'operation') =>
     http.post<OperationLogClearResultVO>('/logs/clear-all', undefined, { params: { category } }),
@@ -271,11 +272,11 @@ export const notificationDedupApi = {
 export const messageDeliveryApi = {
   list: (
     params: PageQuery & {
-      channel?: 'WECOM' | 'DINGTALK' | 'LARK'
-      status?: MessageDeliveryStatus
+      channel?: DeliveryLogChannel
+      status?: DeliveryLogStatus
       event?: string
     },
-  ) => http.get<PaginatedResult<MessageDeliveryVO>>('/message-deliveries', { params }),
+  ) => http.get<PaginatedResult<DeliveryLogVO>>('/message-deliveries', { params }),
   retry: (id: string) => http.post<MessageDeliveryVO>(`/message-deliveries/${id}/retry`),
 }
 

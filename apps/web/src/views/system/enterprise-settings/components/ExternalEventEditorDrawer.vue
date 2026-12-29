@@ -628,7 +628,7 @@ async function preview() {
             v-if="outdatedMappings.length"
             type="warning"
             :closable="false"
-            title="有字段映射已不在当前表单可写范围内（可能被删除、隐藏或更改类型），请重新选择后保存。"
+            title="有字段映射已不在当前表单可写范围内（可能被删除或更改类型），请重新选择后保存。"
           />
           <el-form v-if="needsName" label-position="top" class="max-w-[440px]">
             <el-form-item
@@ -681,7 +681,7 @@ async function preview() {
                     )"
                     :key="f.id"
                     :value="f.key"
-                    :label="f.label + (f.required ? '（必填）' : '') + '（' + f.key + '）'"
+                    :label="`${f.label}${f.hidden ? '（已隐藏）' : ''}${f.required ? '（必填）' : ''}（${f.key}）`"
                   />
                 </el-option-group>
                 <el-option-group

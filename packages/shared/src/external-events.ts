@@ -17,7 +17,8 @@ export const EXTERNAL_EVENT_LEAD_POOL_FIELD_KEY = '__leadPool'
 
 /**
  * The mapping picker and server validator must derive writable targets from the
- * current module form. Internal business columns are never exposed as ordinary
+ * current module form. Hidden fields remain writable via configured mappings.
+ * Internal business columns are never exposed as ordinary
  * mappings; name/owner and lead-pool routing keep their dedicated workflows.
  */
 export function externalEventWritableFormFields(
@@ -26,7 +27,7 @@ export function externalEventWritableFormFields(
   target: ExternalEventTarget,
 ): FieldVO[] {
   return fields.filter((field) => {
-    if (field.hidden || ['formula', 'sub_product'].includes(field.type)) return false
+    if (['formula', 'sub_product'].includes(field.type)) return false
     if (!field.system) return true
     if (action !== 'create' || target !== 'lead') return false
     return (

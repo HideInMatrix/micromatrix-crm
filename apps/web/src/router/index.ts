@@ -254,6 +254,19 @@ const router = createRouter({
           },
         },
         {
+          path: 'system/logs/deliveries',
+          name: 'system-delivery-logs',
+          component: () => import('@/views/system/LogsView.vue'),
+          meta: {
+            title: '投递日志',
+            perm: 'system:log',
+            activeMenu: '/system/logs',
+            topMenuGroup: 'system-logs',
+            topMenuLabel: '投递日志',
+            topMenuOrder: 40,
+          },
+        },
+        {
           path: 'system/settings',
           name: 'enterprise-ui-settings',
           component: () => import('@/views/system/enterprise-settings/SettingsView.vue'),

@@ -9,6 +9,8 @@ import { Cron, Interval } from '@nestjs/schedule'
 import { or } from '@prisma/orm-postgres/orm-client'
 import {
   MESSAGE_TASK_DEFINITIONS,
+  type DeliveryLogVO,
+  type PaginatedResult,
   type MessageDeliveryStatus,
   type MessageLanguage,
   type NotificationBizType,
@@ -262,54 +264,56 @@ export class MessageDeliveryService {
     })
   }
 
-  async list(tenantId: string, query: QueryMessageDeliveriesDto) {
-    const page = query.page ?? 1
-    const pageSize = query.pageSize ?? 20
-    const keyword = query.keyword?.trim()
-    const matchingUsers = keyword
-      ? await this.prisma.client.orm.public.Users.where({ tenantId })
-          .where((user) => user.name.ilike(`%${keyword}%`))
-          .select('id')
-          .all()
-      : []
-    const scoped = this.prisma.client.orm.public.MessageDeliveries.where({
-      tenantId,
-      channel: query.channel ?? 'WECOM',
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.event ? { event: query.event } : {}),
-    })
-    const filtered = keyword
-      ? scoped.where((delivery) =>
-          or(
-            delivery.title.ilike(`%${keyword}%`),
-            delivery.externalSubject.ilike(`%${keyword}%`),
-            delivery.errorMessage.ilike(`%${keyword}%`),
-            ...(matchingUsers.length
-              ? [delivery.userId.in(matchingUsers.map((user) => user.id))]
-              : []),
-          ),
-        )
-      : scoped
-    const [items, aggregate] = await Promise.all([
-      filtered
-        .orderBy((delivery) => delivery.createdAt.desc())
-        .offset((page - 1) * pageSize)
-        .limit(pageSize)
-        .all(),
-      filtered.aggregate((agg) => ({ total: agg.count() })),
-    ])
-    const names = await this.userNames(
-      tenantId,
-      items.map((item) => item.userId),
-    )
-    return {
-      items: items.map((item) =>
-        this.toVO(item, item.userId ? (names.get(item.userId) ?? null) : null),
-      ),
-      total: aggregate.total,
-      page,
-      pageSize,
+  async list(
+    tenantId: string,
+    query: QueryMessageDeliveriesDto,
+  ): Promise<PaginatedResult<DeliveryLogVO>> {
+    const { page = 1, pageSize = 20 } = query
+    const keyword = query.keyword?.trim() ?? ''
+    const pattern = `%${keyword}%`
+    const client = this.prisma.client
+    // Both sources are scoped before combining them. Page the combined stream and
+    // count it in the same snapshot, including when an offset is past the last row.
+    const statement = client.raw.sql`
+      WITH messages AS (
+        SELECT id, 'SYSTEM'::text AS channel, "type" AS event, "userId",
+          NULL::text AS "externalSubject", title, content, link,
+          CASE WHEN "readAt" IS NULL THEN 'UNREAD' ELSE 'READ' END AS status,
+          NULL::int AS attempts, NULL::int AS "maxAttempts", NULL::timestamptz AS "nextAttemptAt",
+          NULL::text AS "providerMessageId", NULL::text AS "errorCode", NULL::text AS "errorMessage",
+          "createdAt" AS "sentAt", "createdAt", "readAt"
+        FROM notifications WHERE "tenantId" = ${tenantId}
+        UNION ALL
+        SELECT id, channel::text, event, "userId", "externalSubject", title, content, link,
+          status::text, attempts, "maxAttempts", "nextAttemptAt", "providerMessageId",
+          "errorCode", "errorMessage", "sentAt", "createdAt", NULL::timestamptz
+        FROM message_deliveries WHERE "tenantId" = ${tenantId}
+          AND channel IN ('WECOM', 'DINGTALK', 'LARK')
+      ), filtered AS NOT MATERIALIZED (
+        SELECT m.*, u.name AS "userName" FROM messages m
+        LEFT JOIN users u ON u.id = m."userId" AND u."tenantId" = ${tenantId}
+        WHERE (${query.channel ?? ''}::text = '' OR m.channel = ${query.channel ?? ''})
+          AND (${query.status ?? ''}::text = '' OR m.status = ${query.status ?? ''})
+          AND (${query.event ?? ''}::text = '' OR m.event = ${query.event ?? ''})
+          AND (${keyword}::text = '' OR u.name ILIKE ${pattern} OR m.title ILIKE ${pattern}
+            OR m.content ILIKE ${pattern} OR m."externalSubject" ILIKE ${pattern}
+            OR m."errorMessage" ILIKE ${pattern} OR m."userId" = ${keyword})
+      ), paged AS (
+        SELECT * FROM filtered ORDER BY "createdAt" DESC, id DESC, channel
+        LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+      )
+      SELECT (SELECT count(*) FROM filtered)::text AS total,
+        COALESCE(jsonb_agg(paged ORDER BY "createdAt" DESC, id DESC, channel), '[]'::jsonb) AS items
+      FROM paged`.returnsRow({ total: 'pg/text@1', items: 'pg/jsonb@1' })
+    for await (const row of client.runtime().query(statement.build())) {
+      return {
+        items: row.items as unknown as DeliveryLogVO[],
+        total: Number(row.total),
+        page,
+        pageSize,
+      }
     }
+    throw new Error('投递日志查询未返回结果')
   }
 
   async retry(tenantId: string, id: string): Promise<MessageDeliveryVO> {

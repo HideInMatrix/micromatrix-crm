@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common'
 import type { LogCategory, OperationLogSettingVO } from '@micromatrix/shared'
-import { instantToISOString } from '../../prisma/temporal.js'
+import type { Models } from '../../prisma/contract.js'
+import { instantFromDate, instantToISOString, nowInstant } from '../../prisma/temporal.js'
 import { PrismaService } from '../../prisma.service.js'
 import { resolveOperationLogCleanupConfig } from './operation-log-config'
 
@@ -15,23 +16,34 @@ export const OperationLogCleanupSources = {
 export type OperationLogCleanupSource =
   (typeof OperationLogCleanupSources)[keyof typeof OperationLogCleanupSources]
 
-type SettingRow = {
-  retentionDays: number | null
-  lastCleanupAt: Parameters<typeof instantToISOString>[0] | null
-  lastCleanupDeleted: number
-  lastCleanupSource: OperationLogCleanupSource | null
-}
+type Settings = Omit<Models.public_OperationLogSettings, 'tenant'>
 
-type StoredSettingsRow = SettingRow & {
-  loginRetentionDays: number | null
-  eventRetentionDays: number | null
-  loginLastCleanupAt: SettingRow['lastCleanupAt']
-  eventLastCleanupAt: SettingRow['lastCleanupAt']
-  loginLastCleanupDeleted: number
-  eventLastCleanupDeleted: number
-  loginLastCleanupSource: OperationLogCleanupSource | null
-  eventLastCleanupSource: OperationLogCleanupSource | null
-}
+const fields = {
+  operation: {
+    days: 'retentionDays',
+    at: 'lastCleanupAt',
+    deleted: 'lastCleanupDeleted',
+    source: 'lastCleanupSource',
+  },
+  login: {
+    days: 'loginRetentionDays',
+    at: 'loginLastCleanupAt',
+    deleted: 'loginLastCleanupDeleted',
+    source: 'loginLastCleanupSource',
+  },
+  event: {
+    days: 'eventRetentionDays',
+    at: 'eventLastCleanupAt',
+    deleted: 'eventLastCleanupDeleted',
+    source: 'eventLastCleanupSource',
+  },
+  delivery: {
+    days: 'deliveryRetentionDays',
+    at: 'deliveryLastCleanupAt',
+    deleted: 'deliveryLastCleanupDeleted',
+    source: 'deliveryLastCleanupSource',
+  },
+} as const satisfies Record<LogCategory, Record<string, keyof Settings>>
 
 @Injectable()
 export class OperationLogSettingsService {
@@ -40,8 +52,8 @@ export class OperationLogSettingsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async get(tenantId: string, category: LogCategory = 'operation'): Promise<OperationLogSettingVO> {
-    const row = await this.find(tenantId)
-    return this.toVO(this.byCategory(row, category))
+    const row = await this.prisma.client.orm.public.OperationLogSettings.where({ tenantId }).first()
+    return this.toVO(row, category)
   }
 
   async resolvePolicy(tenantId: string, category: LogCategory = 'operation') {
@@ -65,37 +77,7 @@ export class OperationLogSettingsService {
       )
     }
     const storedValue = retentionDays === null ? PERMANENT_SENTINEL : retentionDays
-    const client = this.prisma.client
-    const query =
-      category === 'login'
-        ? client.raw
-            .sql`INSERT INTO operation_log_settings ("tenantId", "loginRetentionDays", "updatedAt")
-            VALUES (${tenantId}, ${storedValue}, CURRENT_TIMESTAMP)
-            ON CONFLICT ("tenantId") DO UPDATE SET
-              "loginRetentionDays" = EXCLUDED."loginRetentionDays",
-              "updatedAt" = CURRENT_TIMESTAMP
-            RETURNING "loginRetentionDays" AS "retentionDays",
-              "loginLastCleanupAt" AS "lastCleanupAt", "loginLastCleanupDeleted" AS "lastCleanupDeleted",
-              "loginLastCleanupSource"::text AS "lastCleanupSource"`
-        : category === 'event'
-          ? client.raw
-              .sql`INSERT INTO operation_log_settings ("tenantId", "eventRetentionDays", "updatedAt")
-              VALUES (${tenantId}, ${storedValue}, CURRENT_TIMESTAMP)
-              ON CONFLICT ("tenantId") DO UPDATE SET
-                "eventRetentionDays" = EXCLUDED."eventRetentionDays",
-                "updatedAt" = CURRENT_TIMESTAMP
-              RETURNING "eventRetentionDays" AS "retentionDays",
-                "eventLastCleanupAt" AS "lastCleanupAt", "eventLastCleanupDeleted" AS "lastCleanupDeleted",
-                "eventLastCleanupSource"::text AS "lastCleanupSource"`
-          : client.raw
-              .sql`INSERT INTO operation_log_settings ("tenantId", "retentionDays", "updatedAt")
-              VALUES (${tenantId}, ${storedValue}, CURRENT_TIMESTAMP)
-              ON CONFLICT ("tenantId") DO UPDATE SET
-                "retentionDays" = EXCLUDED."retentionDays", "updatedAt" = CURRENT_TIMESTAMP
-              RETURNING "retentionDays", "lastCleanupAt", "lastCleanupDeleted",
-                "lastCleanupSource"::text AS "lastCleanupSource"`
-    const row = await this.firstRow(query.returnsRow(this.settingRowCodec()).build())
-    return this.toVO(row)
+    return this.save(tenantId, category, { [fields[category].days]: storedValue })
   }
 
   async recordCleanup(
@@ -105,110 +87,40 @@ export class OperationLogSettingsService {
     at: Date,
     category: LogCategory = 'operation',
   ): Promise<OperationLogSettingVO> {
-    const client = this.prisma.client
-    const atIso = at.toISOString()
-    const query =
-      category === 'login'
-        ? client.raw.sql`INSERT INTO operation_log_settings (
-            "tenantId", "loginRetentionDays", "loginLastCleanupAt", "loginLastCleanupDeleted",
-            "loginLastCleanupSource", "updatedAt"
-          ) VALUES (
-            ${tenantId}, NULL, ${atIso}::timestamptz, ${deleted},
-            ${source}::"OperationLogCleanupSource", CURRENT_TIMESTAMP
-          ) ON CONFLICT ("tenantId") DO UPDATE SET
-            "loginLastCleanupAt" = EXCLUDED."loginLastCleanupAt",
-            "loginLastCleanupDeleted" = EXCLUDED."loginLastCleanupDeleted",
-            "loginLastCleanupSource" = EXCLUDED."loginLastCleanupSource", "updatedAt" = CURRENT_TIMESTAMP
-          RETURNING "loginRetentionDays" AS "retentionDays",
-            "loginLastCleanupAt" AS "lastCleanupAt", "loginLastCleanupDeleted" AS "lastCleanupDeleted",
-            "loginLastCleanupSource"::text AS "lastCleanupSource"`
-        : category === 'event'
-          ? client.raw.sql`INSERT INTO operation_log_settings (
-              "tenantId", "eventRetentionDays", "eventLastCleanupAt", "eventLastCleanupDeleted",
-              "eventLastCleanupSource", "updatedAt"
-            ) VALUES (
-              ${tenantId}, NULL, ${atIso}::timestamptz, ${deleted},
-              ${source}::"OperationLogCleanupSource", CURRENT_TIMESTAMP
-            ) ON CONFLICT ("tenantId") DO UPDATE SET
-              "eventLastCleanupAt" = EXCLUDED."eventLastCleanupAt",
-              "eventLastCleanupDeleted" = EXCLUDED."eventLastCleanupDeleted",
-              "eventLastCleanupSource" = EXCLUDED."eventLastCleanupSource", "updatedAt" = CURRENT_TIMESTAMP
-            RETURNING "eventRetentionDays" AS "retentionDays",
-              "eventLastCleanupAt" AS "lastCleanupAt", "eventLastCleanupDeleted" AS "lastCleanupDeleted",
-              "eventLastCleanupSource"::text AS "lastCleanupSource"`
-          : client.raw.sql`INSERT INTO operation_log_settings (
-              "tenantId", "retentionDays", "lastCleanupAt", "lastCleanupDeleted", "lastCleanupSource", "updatedAt"
-            ) VALUES (
-              ${tenantId}, NULL, ${atIso}::timestamptz, ${deleted},
-              ${source}::"OperationLogCleanupSource", CURRENT_TIMESTAMP
-            ) ON CONFLICT ("tenantId") DO UPDATE SET
-              "lastCleanupAt" = EXCLUDED."lastCleanupAt",
-              "lastCleanupDeleted" = EXCLUDED."lastCleanupDeleted",
-              "lastCleanupSource" = EXCLUDED."lastCleanupSource", "updatedAt" = CURRENT_TIMESTAMP
-            RETURNING "retentionDays", "lastCleanupAt", "lastCleanupDeleted",
-              "lastCleanupSource"::text AS "lastCleanupSource"`
-    const row = await this.firstRow(query.returnsRow(this.settingRowCodec()).build())
-    return this.toVO(row)
+    const keys = fields[category]
+    return this.save(tenantId, category, {
+      [keys.at]: instantFromDate(at),
+      [keys.deleted]: deleted,
+      [keys.source]: source,
+    })
   }
 
-  private async find(tenantId: string): Promise<StoredSettingsRow | null> {
-    return this.prisma.client.orm.public.OperationLogSettings.where({ tenantId })
-      .select(
-        'retentionDays',
-        'lastCleanupAt',
-        'lastCleanupDeleted',
-        'lastCleanupSource',
-        'loginRetentionDays',
-        'loginLastCleanupAt',
-        'loginLastCleanupDeleted',
-        'loginLastCleanupSource',
-        'eventRetentionDays',
-        'eventLastCleanupAt',
-        'eventLastCleanupDeleted',
-        'eventLastCleanupSource',
-      )
-      .first()
+  // Only touch the requested fields so scheduled cleanup cannot overwrite a concurrent policy edit.
+  private async save(
+    tenantId: string,
+    category: LogCategory,
+    patch: Partial<Omit<Settings, 'tenantId' | 'updatedAt'>>,
+  ) {
+    const data = { ...patch, updatedAt: nowInstant() }
+    const row = await this.prisma.client.orm.public.OperationLogSettings.upsert({
+      conflictOn: { tenantId },
+      create: { tenantId, ...data },
+      update: data,
+    })
+    return this.toVO(row, category)
   }
 
-  private byCategory(row: StoredSettingsRow | null, category: LogCategory): SettingRow | null {
-    if (!row || category === 'operation') return row
-    const prefix = category === 'event' ? 'event' : 'login'
+  private toVO(row: Settings | null, category: LogCategory): OperationLogSettingVO {
+    const keys = fields[category]
+    const days =
+      row?.[keys.days] ?? (category === 'delivery' ? PERMANENT_SENTINEL : this.defaultRetentionDays)
+    const at = row?.[keys.at]
     return {
-      retentionDays: row[`${prefix}RetentionDays`],
-      lastCleanupAt: row[`${prefix}LastCleanupAt`],
-      lastCleanupDeleted: row[`${prefix}LastCleanupDeleted`],
-      lastCleanupSource: row[`${prefix}LastCleanupSource`],
-    }
-  }
-
-  private settingRowCodec() {
-    const columns = this.prisma.client.sql.public.operation_log_settings.columns
-    return {
-      retentionDays: columns.retentionDays,
-      lastCleanupAt: columns.lastCleanupAt,
-      lastCleanupDeleted: columns.lastCleanupDeleted,
-      lastCleanupSource: { codecId: 'pg/text@1', nullable: true } as const,
-    }
-  }
-
-  private async firstRow(query: unknown): Promise<SettingRow> {
-    for await (const row of this.prisma.client.runtime().query(query as never)) {
-      return row as SettingRow
-    }
-    throw new Error('日志设置写入后未返回记录')
-  }
-
-  private toVO(row: SettingRow | null): OperationLogSettingVO {
-    const permanent = row?.retentionDays === PERMANENT_SENTINEL
-    const configured = row?.retentionDays !== null && row?.retentionDays !== undefined
-    return {
-      configured,
-      retentionDays: permanent ? null : (row?.retentionDays ?? this.defaultRetentionDays),
-      defaultRetentionDays: this.defaultRetentionDays,
-      permanent,
-      lastCleanupAt: row?.lastCleanupAt ? instantToISOString(row.lastCleanupAt) : null,
-      lastCleanupDeleted: row?.lastCleanupDeleted ?? 0,
-      lastCleanupSource: row?.lastCleanupSource ?? null,
+      retentionDays: days === PERMANENT_SENTINEL ? null : days,
+      permanent: days === PERMANENT_SENTINEL,
+      lastCleanupAt: at ? instantToISOString(at) : null,
+      lastCleanupDeleted: row?.[keys.deleted] ?? 0,
+      lastCleanupSource: row?.[keys.source] ?? null,
     }
   }
 }

@@ -14,16 +14,16 @@ export class MessageDeliveriesController {
   constructor(private readonly deliveries: MessageDeliveryService) {}
 
   @Get()
-  @RequirePermissions('system:message')
-  @ApiOperation({ summary: '分页查询企业微信消息投递记录' })
+  @RequirePermissions('system:log')
+  @ApiOperation({ summary: '分页查询本组织所有成员的系统消息及第三方投递记录' })
   list(@CurrentUser() user: AuthUser, @Query() query: QueryMessageDeliveriesDto) {
     return this.deliveries.list(user.tenantId, query)
   }
 
   @Post(':id/retry')
-  @RequirePermissions('system:message:update')
+  @RequirePermissions('system:log', 'system:message:update')
   @LogOperation('messageDelivery', 'retry')
-  @ApiOperation({ summary: '手工重试失败的企业微信消息投递' })
+  @ApiOperation({ summary: '手工重试失败的第三方消息投递' })
   retry(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.deliveries.retry(user.tenantId, id)
   }

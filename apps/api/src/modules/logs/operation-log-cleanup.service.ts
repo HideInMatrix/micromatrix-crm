@@ -29,7 +29,7 @@ export class OperationLogCleanupService {
     @Optional() private readonly coordinator?: DistributedCoordinatorService,
   ) {}
 
-  /** 每天 04:15 清理操作、外部事件及登录日志；多实例由 DAILY slot 去重。 */
+  /** 每天 04:15 清理操作、外部事件、登录及投递日志；多实例由 DAILY slot 去重。 */
   @Cron('0 15 4 * * *')
   async scheduledCleanup(now = new Date()): Promise<void> {
     try {
@@ -49,7 +49,7 @@ export class OperationLogCleanupService {
     let deleted = 0
 
     for (const tenant of tenants) {
-      for (const category of ['operation', 'event', 'login'] as const) {
+      for (const category of ['operation', 'event', 'login', 'delivery'] as const) {
         try {
           deleted += (
             await this.cleanupTenant(tenant.id, now, OperationLogCleanupSources.AUTO, category)
@@ -99,12 +99,12 @@ export class OperationLogCleanupService {
 
     const cutoff = new Date(now.getTime() - policy.retentionDays * DAY_MS)
     let deleted = 0
-    const deleteBatch =
-      category === 'login'
-        ? this.deleteLoginBatch.bind(this)
-        : category === 'event'
-          ? this.deleteEventBatch.bind(this)
-          : this.deleteBatch.bind(this)
+    const deleteBatch = {
+      login: this.deleteLoginBatch,
+      event: this.deleteEventBatch,
+      delivery: this.deleteDeliveryBatch,
+      operation: this.deleteBatch,
+    }[category].bind(this)
     for (let batch = 0; batch < this.config.maxBatches; batch += 1) {
       const count = await deleteBatch(tenantId, cutoff, this.config.batchSize)
       deleted += count
@@ -147,6 +147,39 @@ export class OperationLogCleanupService {
     for await (const _row of client.runtime().query(query.build())) deleted += 1
     this.logger.warn(`当前租户操作日志已全部清空: tenantId=${tenantId}, deleted=${deleted}`)
     return { deleted }
+  }
+
+  // A delivery is also a queue item. Lock terminal rows before deleting so a manual
+  // retry cannot race cleanup. Live aggregation detail links still need their output.
+  private async deleteDeliveryBatch(
+    tenantId: string,
+    cutoff: Date,
+    limit: number,
+  ): Promise<number> {
+    const client = this.prisma.client
+    const cutoffIso = cutoff.toISOString()
+    const query = client.raw.sql`WITH candidates AS (
+        SELECT d.id FROM message_deliveries d
+        WHERE d."tenantId" = ${tenantId}
+          AND d.channel IN ('WECOM', 'DINGTALK', 'LARK')
+          AND d.status IN ('SUCCEEDED', 'DEAD')
+          AND d."createdAt" < ${cutoffIso}::timestamptz
+          AND d."updatedAt" < ${cutoffIso}::timestamptz
+          AND NOT EXISTS (
+            SELECT 1 FROM notification_batches b
+            WHERE b.channel = 'WECOM' AND b.output_id = d.id AND b.tenant_id = d."tenantId"
+              AND b.details_archived_at IS NULL
+          )
+        ORDER BY d."createdAt", d.id
+        LIMIT ${limit} FOR UPDATE OF d SKIP LOCKED
+      )
+      DELETE FROM message_deliveries AS d USING candidates
+      WHERE d.id = candidates.id RETURNING d.id`.returnsRow({
+      id: client.sql.public.message_deliveries.columns.id,
+    })
+    let deleted = 0
+    for await (const _row of client.runtime().query(query.build())) deleted += 1
+    return deleted
   }
 
   private async deleteLoginBatch(tenantId: string, cutoff: Date, limit: number): Promise<number> {

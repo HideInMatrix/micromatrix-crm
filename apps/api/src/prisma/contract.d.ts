@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'d42f976229912985a97851f800785770ca8d00dab8243e56e5466526e1030df5'>;
+  StorageHashBase<'520d73aeec891bd62b17db59a4c6f704029dea1c662671f45cd67f6ba258d9cb'>;
 export type ExecutionHash =
   ExecutionHashBase<'68c117db145f60d6bffa533c1b332f54e729ef8b1168158c9d4d0454c9009628'>;
 export type ProfileHash =
@@ -1094,6 +1094,10 @@ export type FieldOutputTypes = {
       readonly retentionDays: CodecTypes['pg/int4@1']['output'] | null;
       readonly loginRetentionDays: CodecTypes['pg/int4@1']['output'] | null;
       readonly eventRetentionDays: CodecTypes['pg/int4@1']['output'] | null;
+      readonly deliveryRetentionDays: CodecTypes['pg/int4@1']['output'];
+      readonly deliveryLastCleanupAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly deliveryLastCleanupDeleted: CodecTypes['pg/int4@1']['output'];
+      readonly deliveryLastCleanupSource: 'AUTO' | 'MANUAL' | null;
       readonly loginLastCleanupAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
       readonly loginLastCleanupDeleted: CodecTypes['pg/int4@1']['output'];
       readonly loginLastCleanupSource: 'AUTO' | 'MANUAL' | null;
@@ -2216,6 +2220,10 @@ export type FieldInputTypes = {
       readonly retentionDays: CodecTypes['pg/int4@1']['input'] | null;
       readonly loginRetentionDays: CodecTypes['pg/int4@1']['input'] | null;
       readonly eventRetentionDays: CodecTypes['pg/int4@1']['input'] | null;
+      readonly deliveryRetentionDays: CodecTypes['pg/int4@1']['input'];
+      readonly deliveryLastCleanupAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly deliveryLastCleanupDeleted: CodecTypes['pg/int4@1']['input'];
+      readonly deliveryLastCleanupSource: 'AUTO' | 'MANUAL' | null;
       readonly loginLastCleanupAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly loginLastCleanupDeleted: CodecTypes['pg/int4@1']['input'];
       readonly loginLastCleanupSource: 'AUTO' | 'MANUAL' | null;
@@ -3322,6 +3330,10 @@ export type StorageColumnTypes = {
       readonly operationLogId: CodecTypes['pg/text@1']['output'];
     };
     readonly operation_log_settings: {
+      readonly deliveryLastCleanupAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly deliveryLastCleanupDeleted: CodecTypes['pg/int4@1']['output'];
+      readonly deliveryLastCleanupSource: 'AUTO' | 'MANUAL' | null;
+      readonly deliveryRetentionDays: CodecTypes['pg/int4@1']['output'];
       readonly eventLastCleanupAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
       readonly eventLastCleanupDeleted: CodecTypes['pg/int4@1']['output'];
       readonly eventLastCleanupSource: 'AUTO' | 'MANUAL' | null;
@@ -4444,6 +4456,10 @@ export type StorageColumnInputTypes = {
       readonly operationLogId: CodecTypes['pg/text@1']['input'];
     };
     readonly operation_log_settings: {
+      readonly deliveryLastCleanupAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly deliveryLastCleanupDeleted: CodecTypes['pg/int4@1']['input'];
+      readonly deliveryLastCleanupSource: 'AUTO' | 'MANUAL' | null;
+      readonly deliveryRetentionDays: CodecTypes['pg/int4@1']['input'];
       readonly eventLastCleanupAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly eventLastCleanupDeleted: CodecTypes['pg/int4@1']['input'];
       readonly eventLastCleanupSource: 'AUTO' | 'MANUAL' | null;
@@ -5835,6 +5851,10 @@ export namespace Models {
     retentionDays: CodecTypes['pg/int4@1']['output'] | null;
     loginRetentionDays: CodecTypes['pg/int4@1']['output'] | null;
     eventRetentionDays: CodecTypes['pg/int4@1']['output'] | null;
+    deliveryRetentionDays: CodecTypes['pg/int4@1']['output'];
+    deliveryLastCleanupAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    deliveryLastCleanupDeleted: CodecTypes['pg/int4@1']['output'];
+    deliveryLastCleanupSource: 'AUTO' | 'MANUAL' | null;
     loginLastCleanupAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
     loginLastCleanupDeleted: CodecTypes['pg/int4@1']['output'];
     loginLastCleanupSource: 'AUTO' | 'MANUAL' | null;
@@ -12098,6 +12118,11 @@ type ContractBase = Omit<
                   readonly columns: readonly ['channel', 'status', 'nextAttemptAt', 'createdAt'];
                   readonly unique: false;
                 },
+                {
+                  readonly name: 'message_deliveries_tenant_created_id_idx';
+                  readonly columns: readonly ['tenantId', 'createdAt', 'id'];
+                  readonly unique: false;
+                },
               ];
               foreignKeys: readonly [
                 {
@@ -12778,6 +12803,11 @@ type ContractBase = Omit<
                   readonly columns: readonly ['tenantId', 'userId', 'sourceType', 'sourceId'];
                   readonly unique: true;
                 },
+                {
+                  readonly name: 'notifications_tenant_created_id_idx';
+                  readonly columns: readonly ['tenantId', 'createdAt', 'id'];
+                  readonly unique: false;
+                },
               ];
               foreignKeys: readonly [];
             };
@@ -12837,6 +12867,36 @@ type ContractBase = Omit<
                   readonly nativeType: 'int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: true;
+                };
+                readonly deliveryRetentionDays: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                };
+                readonly deliveryLastCleanupAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                };
+                readonly deliveryLastCleanupDeleted: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                };
+                readonly deliveryLastCleanupSource: {
+                  readonly nativeType: 'OperationLogCleanupSource';
+                  readonly codecId: 'pg/enum@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly typeName: 'OperationLogCleanupSource' };
                 };
                 readonly loginLastCleanupAt: {
                   readonly nativeType: 'timestamptz';
@@ -21459,6 +21519,30 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly deliveryRetentionDays: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly deliveryLastCleanupAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly deliveryLastCleanupDeleted: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly deliveryLastCleanupSource: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/enum@1';
+                  readonly typeParams: { readonly typeName: 'OperationLogCleanupSource' };
+                };
+              };
               readonly loginLastCleanupAt: {
                 readonly nullable: true;
                 readonly type: {
@@ -21550,6 +21634,14 @@ type ContractBase = Omit<
                 readonly retentionDays: { readonly column: 'retentionDays' };
                 readonly loginRetentionDays: { readonly column: 'loginRetentionDays' };
                 readonly eventRetentionDays: { readonly column: 'eventRetentionDays' };
+                readonly deliveryRetentionDays: { readonly column: 'deliveryRetentionDays' };
+                readonly deliveryLastCleanupAt: { readonly column: 'deliveryLastCleanupAt' };
+                readonly deliveryLastCleanupDeleted: {
+                  readonly column: 'deliveryLastCleanupDeleted';
+                };
+                readonly deliveryLastCleanupSource: {
+                  readonly column: 'deliveryLastCleanupSource';
+                };
                 readonly loginLastCleanupAt: { readonly column: 'loginLastCleanupAt' };
                 readonly loginLastCleanupDeleted: { readonly column: 'loginLastCleanupDeleted' };
                 readonly loginLastCleanupSource: { readonly column: 'loginLastCleanupSource' };

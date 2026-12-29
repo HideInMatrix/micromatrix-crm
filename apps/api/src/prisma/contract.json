@@ -10186,6 +10186,40 @@
           },
           "OperationLogSettings": {
             "fields": {
+              "deliveryLastCleanupAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "deliveryLastCleanupDeleted": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "deliveryLastCleanupSource": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/enum@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "typeName": "OperationLogCleanupSource"
+                  }
+                }
+              },
+              "deliveryRetentionDays": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "eventLastCleanupAt": {
                 "nullable": true,
                 "type": {
@@ -10326,6 +10360,18 @@
             },
             "storage": {
               "fields": {
+                "deliveryLastCleanupAt": {
+                  "column": "deliveryLastCleanupAt"
+                },
+                "deliveryLastCleanupDeleted": {
+                  "column": "deliveryLastCleanupDeleted"
+                },
+                "deliveryLastCleanupSource": {
+                  "column": "deliveryLastCleanupSource"
+                },
+                "deliveryRetentionDays": {
+                  "column": "deliveryRetentionDays"
+                },
                 "eventLastCleanupAt": {
                   "column": "eventLastCleanupAt"
                 },
@@ -22177,6 +22223,15 @@
                   ],
                   "name": "message_deliveries_tenantId_userId_createdAt_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "tenantId",
+                    "createdAt",
+                    "id"
+                  ],
+                  "name": "message_deliveries_tenant_created_id_idx",
+                  "unique": false
                 }
               ],
               "primaryKey": {
@@ -22955,6 +23010,15 @@
                   ],
                   "name": "notifications_tenantId_userId_sourceType_sourceId_key",
                   "unique": true
+                },
+                {
+                  "columns": [
+                    "tenantId",
+                    "createdAt",
+                    "id"
+                  ],
+                  "name": "notifications_tenant_created_id_idx",
+                  "unique": false
                 }
               ],
               "primaryKey": {
@@ -23011,6 +23075,11 @@
             "operation_log_settings": {
               "checks": [
                 {
+                  "expression": "\"deliveryRetentionDays\" = 0 OR \"deliveryRetentionDays\" BETWEEN 30 AND 3650",
+                  "name": "operation_log_settings_delivery_retention_rule_16e35ebd",
+                  "prefix": "operation_log_settings_delivery_retention_rule"
+                },
+                {
                   "expression": "\"eventRetentionDays\" IS NULL OR \"eventRetentionDays\" = 0 OR \"eventRetentionDays\" BETWEEN 30 AND 3650",
                   "name": "operation_log_settings_event_retention_rule_1680dd3c",
                   "prefix": "operation_log_settings_event_retention_rule"
@@ -23022,6 +23091,46 @@
                 }
               ],
               "columns": {
+                "deliveryLastCleanupAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "deliveryLastCleanupDeleted": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "deliveryLastCleanupSource": {
+                  "codecId": "pg/enum@1",
+                  "nativeType": "OperationLogCleanupSource",
+                  "nullable": true,
+                  "typeParams": {
+                    "typeName": "OperationLogCleanupSource"
+                  },
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "OperationLogCleanupSource",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "deliveryRetentionDays": {
+                  "codecId": "pg/int4@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nativeType": "int4",
+                  "nullable": false
+                },
                 "eventLastCleanupAt": {
                   "codecId": "pg/timestamptz-temporal@1",
                   "nativeType": "timestamptz",
@@ -26092,7 +26201,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "d42f976229912985a97851f800785770ca8d00dab8243e56e5466526e1030df5"
+    "storageHash": "520d73aeec891bd62b17db59a4c6f704029dea1c662671f45cd67f6ba258d9cb"
   },
   "execution": {
     "executionHash": "68c117db145f60d6bffa533c1b332f54e729ef8b1168158c9d4d0454c9009628",

@@ -60,12 +60,10 @@ export interface OperationLogDetailVO extends OperationLogVO {
 
 export type OperationLogCleanupSource = 'AUTO' | 'MANUAL'
 
-export type LogCategory = 'operation' | 'login' | 'event'
+export type LogCategory = 'operation' | 'login' | 'event' | 'delivery'
 
 export interface OperationLogSettingVO {
-  configured: boolean
   retentionDays: number | null
-  defaultRetentionDays: number
   permanent: boolean
   lastCleanupAt: string | null
   lastCleanupDeleted: number

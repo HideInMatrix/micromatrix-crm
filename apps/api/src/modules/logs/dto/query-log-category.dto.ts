@@ -3,8 +3,11 @@ import { IsIn, IsOptional } from 'class-validator'
 import type { LogCategory } from '@micromatrix/shared'
 
 export class QueryLogCategoryDto {
-  @ApiPropertyOptional({ enum: ['operation', 'login', 'event'], description: '日志分类' })
-  @IsIn(['operation', 'login', 'event'])
+  @ApiPropertyOptional({
+    enum: ['operation', 'login', 'event', 'delivery'],
+    description: '日志分类',
+  })
+  @IsIn(['operation', 'login', 'event', 'delivery'])
   @IsOptional()
   category?: LogCategory
 }
