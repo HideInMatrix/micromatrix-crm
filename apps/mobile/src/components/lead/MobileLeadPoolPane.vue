@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  poolFormFields,
   type FieldVO,
   type FilterCondition,
   type ModuleQuickSearchConfig,
@@ -63,17 +64,7 @@ const poolDropdownOptions = computed(() =>
   pools.value.map((pool) => ({ text: pool.name, value: pool.id })),
 )
 // 公海额外遵守线索池的隐藏字段配置；移动端及列表显隐规则由卡片统一处理。
-const listFields = computed(() => {
-  const hiddenIds = new Set(currentPool.value?.hiddenFieldIds ?? [])
-  return fields.value.filter((field) => !hiddenIds.has(field.id))
-})
-// 与 PC 端 LeadsView.vue 的 contextFields 保持一致：线索池隐藏字段不参与搜索，名称字段始终保留。
-const searchFields = computed(() => {
-  const hiddenIds = new Set(currentPool.value?.hiddenFieldIds ?? [])
-  return fields.value.filter(
-    (field) => !field.hidden && (field.key === 'name' || !hiddenIds.has(field.id)),
-  )
-})
+const listFields = computed(() => poolFormFields(fields.value, currentPool.value?.hiddenFieldIds))
 
 async function init() {
   try {
@@ -226,7 +217,7 @@ onActivated(() => {
       v-model:filters="filters"
       v-model:quick-groups="quickGroups"
       v-model:keyword="poolKeyword"
-      :fields="searchFields"
+      :fields="listFields"
       :config="quickSearch"
       @search="reload"
     >

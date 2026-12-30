@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { HOME_ANALYTICS_RESULT_TYPES, HOME_ANALYTICS_TIME_TYPES, HOME_ANALYTICS_AMOUNT_TYPES, isHomeAnalyticsField, mappingFieldLabel } from '@micromatrix/shared'
 import type { FieldVO, HomeAnalyticsConfig } from '@micromatrix/shared'
 import { computed, reactive, ref, watch } from 'vue'
 import { extractErrorMessage } from '@/api/http'
@@ -17,18 +18,16 @@ const config = reactive<HomeAnalyticsConfig>({})
 
 const title = computed(() => props.section === 'lead' ? '首页渠道统计设置' : '首页结果统计设置')
 const leadSourceFields = computed(() =>
-  leadFields.value.filter((field) => !field.system && ['text', 'select', 'radio'].includes(field.type)),
+  leadFields.value.filter((field) => isHomeAnalyticsField(field)),
 )
 const customerResultFields = computed(() =>
-  customerFields.value.filter(
-    (field) => !field.system && ['text', 'number', 'currency', 'percent', 'date', 'datetime', 'select', 'radio', 'switch', 'phone', 'email', 'data_source'].includes(field.type),
-  ),
+  customerFields.value.filter((field) => isHomeAnalyticsField(field, HOME_ANALYTICS_RESULT_TYPES)),
 )
 const customerTimeFields = computed(() =>
-  customerFields.value.filter((field) => !field.system && ['date', 'datetime'].includes(field.type)),
+  customerFields.value.filter((field) => isHomeAnalyticsField(field, HOME_ANALYTICS_TIME_TYPES)),
 )
 const customerAmountFields = computed(() =>
-  customerFields.value.filter((field) => !field.system && ['number', 'currency'].includes(field.type)),
+  customerFields.value.filter((field) => isHomeAnalyticsField(field, HOME_ANALYTICS_AMOUNT_TYPES)),
 )
 const selectedResultField = computed(() =>
   customerResultFields.value.find((field) => field.key === config.customerResultFieldKey) ?? null,
@@ -127,7 +126,7 @@ watch(visible, (open) => {
         <section>
           <div class="mb-2 text-sm font-medium">渠道统计字段</div>
           <el-select v-model="config.leadSourceFieldKey" clearable filterable class="w-full" placeholder="请选择线索动态字段">
-            <el-option v-for="field in leadSourceFields" :key="field.id" :label="field.label" :value="field.key" />
+            <el-option v-for="field in leadSourceFields" :key="field.id" :label="mappingFieldLabel(field)" :value="field.key" />
           </el-select>
         </section>
       </template>
@@ -137,7 +136,7 @@ watch(visible, (open) => {
         <section>
           <div class="mb-2 text-sm font-medium">结果字段</div>
           <el-select v-model="config.customerResultFieldKey" clearable filterable class="w-full" placeholder="请选择客户动态字段" @change="handleResultFieldChange">
-            <el-option v-for="field in customerResultFields" :key="field.id" :label="field.label" :value="field.key" />
+            <el-option v-for="field in customerResultFields" :key="field.id" :label="mappingFieldLabel(field)" :value="field.key" />
           </el-select>
         </section>
         <section>
@@ -149,13 +148,13 @@ watch(visible, (open) => {
         <section>
           <div class="mb-2 text-sm font-medium">结果时间字段</div>
           <el-select v-model="config.customerResultTimeFieldKey" clearable filterable class="w-full" :disabled="!config.customerResultFieldKey" placeholder="可选，用于结果趋势">
-            <el-option v-for="field in customerTimeFields" :key="field.id" :label="field.label" :value="field.key" />
+            <el-option v-for="field in customerTimeFields" :key="field.id" :label="mappingFieldLabel(field)" :value="field.key" />
           </el-select>
         </section>
         <section>
           <div class="mb-2 text-sm font-medium">结果金额字段</div>
           <el-select v-model="config.customerResultAmountFieldKey" clearable filterable class="w-full" :disabled="!config.customerResultFieldKey" placeholder="可选，用于金额汇总">
-            <el-option v-for="field in customerAmountFields" :key="field.id" :label="field.label" :value="field.key" />
+            <el-option v-for="field in customerAmountFields" :key="field.id" :label="mappingFieldLabel(field)" :value="field.key" />
           </el-select>
         </section>
       </template>

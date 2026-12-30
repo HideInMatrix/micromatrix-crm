@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { quickSearchFieldMap } from '@micromatrix/shared'
 import type {
   FieldVO,
   FilterCondition,
@@ -6,7 +7,11 @@ import type {
   QuickSearchItem,
   QuickSearchQueryGroup,
 } from '@micromatrix/shared'
-import { buildQuickSearchPayload, getQuickSearchOptions } from '@micromatrix/frontend-shared'
+import {
+  availableQuickSearchItems,
+  buildQuickSearchPayload,
+  getQuickSearchOptions,
+} from '@micromatrix/frontend-shared'
 import type { DropdownMenuInstance, TimePickerColumnType } from 'vant'
 import { computed, reactive, ref } from 'vue'
 import MobileDrawer from '@/components/MobileDrawer.vue'
@@ -21,15 +26,9 @@ const filters = defineModel<FilterCondition[]>('filters', { required: true })
 const quickGroups = defineModel<QuickSearchQueryGroup[]>('quickGroups', { required: true })
 const dropdownMenu = ref<DropdownMenuInstance | null>(null)
 const values = reactive<Record<string, string>>({})
-const fieldMap = computed(
-  () => new Map(props.fields.filter((field) => !field.hidden).map((field) => [field.key, field])),
-)
+const fieldMap = computed(() => quickSearchFieldMap(props.fields))
 const visibleItems = computed(() =>
-  props.config?.enabled
-    ? props.config.items.filter(
-        (item) => item.kind === 'preset_select' || fieldMap.value.has(item.fieldKey ?? ''),
-      )
-    : [],
+  props.config?.enabled ? availableQuickSearchItems(props.config, props.fields) : [],
 )
 const selectItems = computed(() => visibleItems.value.filter(isDropdownItem))
 const inputItems = computed(() => visibleItems.value.filter(isInputItem))

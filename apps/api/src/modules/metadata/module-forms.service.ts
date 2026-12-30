@@ -1,6 +1,11 @@
 import { randomBytes } from 'node:crypto'
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common'
 import {
+  HOME_ANALYTICS_DIMENSION_TYPES,
+  HOME_ANALYTICS_RESULT_TYPES,
+  HOME_ANALYTICS_TIME_TYPES,
+  HOME_ANALYTICS_AMOUNT_TYPES,
+  isHomeAnalyticsField,
   applyFormLinkScenario,
   dynamicFieldCapabilities,
   evaluateFormula,
@@ -39,23 +44,6 @@ import { memoFormConfigRead } from './form-config-read-memo'
 
 const SYSTEM_ACTOR = 'SYSTEM'
 const CACHE_TTL_SECONDS = 10 * 60
-const HOME_ANALYTICS_DIMENSION_TYPES = new Set<FieldType>(['text', 'select', 'radio'])
-const HOME_ANALYTICS_RESULT_TYPES = new Set<FieldType>([
-  'text',
-  'number',
-  'currency',
-  'percent',
-  'date',
-  'datetime',
-  'select',
-  'radio',
-  'switch',
-  'phone',
-  'email',
-  'data_source',
-])
-const HOME_ANALYTICS_TIME_TYPES = new Set<FieldType>(['date', 'datetime'])
-const HOME_ANALYTICS_AMOUNT_TYPES = new Set<FieldType>(['number', 'currency'])
 
 export type PrismaTransaction = Parameters<Parameters<PrismaClient['transaction']>[0]>[0]
 
@@ -548,10 +536,9 @@ export class ModuleFormsService {
       this.validateFieldCapabilityChange(field.form.formKey, field, current, dto)
       const referencedKey = current.key || field.internalKey || field.id
       if (
-        (dto.type !== undefined &&
-          dto.type !== field.type &&
-          !HOME_ANALYTICS_DIMENSION_TYPES.has(dto.type)) ||
-        (dto.hidden === true && !current.hidden)
+        dto.type !== undefined &&
+        dto.type !== field.type &&
+        !HOME_ANALYTICS_DIMENSION_TYPES.has(dto.type)
       ) {
         await this.assertHomeAnalyticsFieldNotReferenced(
           tx,
@@ -1118,12 +1105,7 @@ export class ModuleFormsService {
       keys.add(item.id)
       const fields = item.module === 'lead' ? leadFields : customerFields
       const field = fields.find((entry) => entry.key === item.fieldKey)
-      if (
-        !field ||
-        field.system ||
-        field.hidden ||
-        !HOME_ANALYTICS_DIMENSION_TYPES.has(field.type)
-      ) {
+      if (!field || !isHomeAnalyticsField(field)) {
         throw new BadRequestException(
           `首页统计组件「${item.title}」字段不可用，仅支持动态文本、单选或单选框`,
         )
@@ -1204,9 +1186,9 @@ export class ModuleFormsService {
       if (!requested) {
         throw new BadRequestException(`「${current.label}」正在被首页分析使用，不能删除`)
       }
-      if (!item.allowed.has(requested.type) || requested.hidden === true) {
+      if (!item.allowed.has(requested.type)) {
         throw new BadRequestException(
-          `「${current.label}」正在被首页分析使用，不能隐藏或修改为不兼容的字段类型`,
+          `「${current.label}」正在被首页分析使用，不能修改为不兼容的字段类型`,
         )
       }
     }
@@ -1303,7 +1285,7 @@ export class ModuleFormsService {
     }
     const field = fields.find((item) => item.key === normalized)
     if (!field) throw new BadRequestException(`首页分析${label}不存在：${normalized}`)
-    if (!allowed.has(field.type)) {
+    if (!isHomeAnalyticsField(field, allowed)) {
       throw new BadRequestException(`「${field.label}」不能作为首页分析${label}`)
     }
     return field

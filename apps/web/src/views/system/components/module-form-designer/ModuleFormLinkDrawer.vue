@@ -93,11 +93,13 @@ function sourceOptions(currentId: string) {
 }
 
 function targetFieldLabel(id: string) {
-  return savedTargetFields.value.find((field) => field.id === id)?.label ?? '字段不存在'
+  const field = savedTargetFields.value.find((item) => item.id === id)
+  return field ? mappingFieldLabel(field) : '字段不存在'
 }
 
 function sourceFieldLabel(id: string) {
-  return sourceFields.value.find((field) => field.id === id)?.label ?? '字段不存在'
+  const field = sourceFields.value.find((item) => item.id === id)
+  return field ? mappingFieldLabel(field) : '字段不存在'
 }
 
 function changeTarget(index: number) {

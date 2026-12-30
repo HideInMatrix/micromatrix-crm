@@ -210,7 +210,7 @@ function changeChildTarget(
         <el-option
           v-for="field in sourceFields"
           :key="field.id"
-          :label="field.label"
+          :label="mappingFieldLabel(field)"
           :value="field.id"
         />
       </el-select>

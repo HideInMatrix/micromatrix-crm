@@ -4,6 +4,8 @@ import {
   EXTERNAL_EVENT_LEAD_PHONE_FIELD_KEY,
   EXTERNAL_EVENT_LEAD_POOL_FIELD_KEY,
   externalEventWritableFormFields,
+  isExternalEventMatchField,
+  isExternalEventPhoneField,
   mappingFieldLabel,
 } from '@micromatrix/shared'
 import type {
@@ -74,33 +76,9 @@ const targetFields = computed(() =>
 const mappingFields = computed(() =>
   flow.value.action === 'convert' || upserting.value ? customerFields.value : targetFields.value,
 )
-const customerPhoneFields = computed(() =>
-  customerFields.value.filter(
-    (field) =>
-      !field.hidden &&
-      !field.system &&
-      (field.type === 'phone' ||
-        (field.type === 'text' && /手机|电话|phone/i.test(field.label + field.key))),
-  ),
-)
-const leadPhoneFields = computed(() =>
-  leadFields.value.filter(
-    (field) =>
-      !field.hidden &&
-      (field.type === 'phone' ||
-        (field.type === 'text' && /手机|电话|phone/i.test(field.label + field.key))),
-  ),
-)
-const lookupFields = computed(() =>
-  targetFields.value.filter(
-    (f) =>
-      !f.hidden &&
-      (f.key === 'id' ||
-        ['text', 'phone', 'email', 'number', 'select', 'member', 'date', 'datetime'].includes(
-          f.type,
-        )),
-  ),
-)
+const customerPhoneFields = computed(() => customerFields.value.filter(isExternalEventPhoneField))
+const leadPhoneFields = computed(() => leadFields.value.filter(isExternalEventPhoneField))
+const lookupFields = computed(() => targetFields.value.filter(isExternalEventMatchField))
 const writable = computed(() =>
   externalEventWritableFormFields(mappingFields.value, flow.value.action, flow.value.target),
 )
@@ -145,7 +123,7 @@ function changeAction(action: ExternalEventFlow['action']) {
         customerPhoneFields.value.find(
           (field) => field.key === flow.value.identity?.customerPhoneFieldKey,
         )?.key ??
-        customerPhoneFields.value[0]?.key ??
+        customerPhoneFields.value.find((field) => field.type === 'phone')?.key ??
         '',
       leadPhoneFieldKey: flow.value.identity?.leadPhoneFieldKey || 'phone',
     }
@@ -455,7 +433,7 @@ async function preview() {
                     v-for="field in customerPhoneFields"
                     :key="field.id"
                     :value="field.key"
-                    :label="field.label + '（' + field.key + '）'"
+                    :label="`${mappingFieldLabel(field)}（${field.key}）`"
                   />
                 </el-select>
               </el-form-item>
@@ -465,7 +443,7 @@ async function preview() {
                     v-for="field in leadPhoneFields"
                     :key="field.id"
                     :value="field.key"
-                    :label="field.label + '（' + field.key + '）'"
+                    :label="`${mappingFieldLabel(field)}（${field.key}）`"
                   />
                 </el-select>
               </el-form-item>
@@ -506,7 +484,7 @@ async function preview() {
                   v-for="field in lookupFields"
                   :key="field.id"
                   :value="field.key"
-                  :label="field.label + '（' + field.key + '）'"
+                  :label="`${mappingFieldLabel(field)}（${field.key}）`"
                 />
               </el-select>
               <el-button

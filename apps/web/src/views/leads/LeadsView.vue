@@ -3,6 +3,8 @@ import CrmDialog from '@/components/CrmDialog.vue'
 import {
   type HomeFilterPayload,
   isCustomFieldKey,
+  poolFormFields,
+  isVisibleFormField,
   type FieldVO,
   type ModuleFormProp,
   type FilterCondition,
@@ -117,14 +119,10 @@ const canManualConvert = computed(
   () =>
     auth.hasPerm('lead:convert') && auth.hasPerm('lead:update') && auth.hasPerm('customer:create'),
 )
-const contextFields = computed(() => {
-  const hiddenIds = isPoolMode.value
-    ? new Set(currentPool.value?.hiddenFieldIds ?? [])
-    : new Set<string>()
-  return fields.value.filter(
-    (field) => !field.hidden && (field.key === 'name' || !hiddenIds.has(field.id)),
-  )
-})
+const searchFields = computed(() =>
+  isPoolMode.value ? poolFormFields(fields.value, currentPool.value?.hiddenFieldIds) : fields.value,
+)
+const contextFields = computed(() => searchFields.value.filter(isVisibleFormField))
 type LeadSystemColumn = {
   key: 'lastFollowedAt'
   label: string
@@ -742,7 +740,7 @@ onMounted(async () => {
         />
         <ModuleQuickSearch
           :config="quickSearch"
-          :fields="contextFields"
+          :fields="searchFields"
           @search="handleQuickSearch"
           @reset="resetQuickSearch"
         />

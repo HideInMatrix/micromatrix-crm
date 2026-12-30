@@ -3,6 +3,10 @@ import {
   evaluateFormRuntime,
   evaluateFormula,
   isCustomFieldKey,
+  isFollowUpCompletionField,
+  isQuickSearchTextField,
+  quickSearchFieldMap,
+  quickSearchOperators,
   isEmptyFormValue,
   isLocationCodeAllowed,
   splitLocationValue,
@@ -79,9 +83,7 @@ export class MetadataService {
       if (module !== 'lead' && module !== 'customer') {
         throw new BadRequestException('当前模块不支持快捷搜索设置')
       }
-      const validFields = new Map(
-        current.fields.filter((field) => !field.hidden).map((field) => [field.key, field]),
-      )
+      const validFields = quickSearchFieldMap(current.fields)
       for (const item of patch.quickSearch.items) {
         if (item.kind === 'preset_select') {
           if (!Array.isArray(item.options) || !item.options.length || item.options.length > 30) {
@@ -112,30 +114,8 @@ export class MetadataService {
         }
         if (item.kind !== 'field') continue
         const field = validFields.get(item.fieldKey ?? '')
-        if (!field) throw new BadRequestException(`快捷搜索字段不存在或已隐藏：${item.fieldKey}`)
-        if (
-          ![
-            'text',
-            'textarea',
-            'phone',
-            'email',
-            'number',
-            'currency',
-            'percent',
-            'date',
-            'datetime',
-            'select',
-            'radio',
-          ].includes(field.type)
-        ) {
-          throw new BadRequestException(`字段「${field.label}」类型暂不支持快捷搜索`)
-        }
-        const supported = ['text', 'textarea', 'phone', 'email'].includes(field.type)
-          ? ['contains', 'eq']
-          : ['date', 'datetime'].includes(field.type)
-            ? ['gte', 'lte']
-            : ['eq']
-        if (!supported.includes(item.operator ?? '')) {
+        if (!field) throw new BadRequestException(`字段不存在或不支持快捷搜索：${item.fieldKey}`)
+        if (!item.operator || !quickSearchOperators(field).includes(item.operator)) {
           throw new BadRequestException(`字段「${field.label}」搜索操作符不支持`)
         }
         // 同一输入框中的额外字段采用 OR，只允许文本类字段共用同一个关键字。
@@ -150,13 +130,13 @@ export class MetadataService {
           }
           if (
             item.fieldKeys.length &&
-            (!['text', 'textarea', 'phone', 'email'].includes(field.type) ||
+            (!isQuickSearchTextField(field) ||
               item.fieldKeys.some((key: string) => {
                 const other = validFields.get(key)
-                return !other || !['text', 'textarea', 'phone', 'email'].includes(other.type)
+                return !other || !isQuickSearchTextField(other)
               }))
           ) {
-            throw new BadRequestException('多字段关键字搜索只能关联未隐藏的文本类字段')
+            throw new BadRequestException('多字段关键字搜索只能关联文本类字段')
           }
         }
       }
@@ -178,9 +158,9 @@ export class MetadataService {
         throw new BadRequestException('客户跟进完结规则格式不正确')
       }
       if (rule.enabled) {
-        const field = current.fields.find((item) => item.key === rule.fieldKey && !item.hidden)
-        if (!field || field.system || !['select', 'radio', 'checkbox', 'multiselect', 'switch'].includes(field.type)) {
-          throw new BadRequestException('请选择未隐藏且支持完结判断的客户自定义字段')
+        const field = current.fields.find((item) => item.key === rule.fieldKey)
+        if (!field || !isFollowUpCompletionField(field)) {
+          throw new BadRequestException('请选择支持完结判断的客户自定义字段')
         }
         const multi = field.type === 'checkbox' || field.type === 'multiselect'
         if ((rule.operator === 'CONTAINS') !== multi && rule.operator !== 'NOT_EMPTY') {

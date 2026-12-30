@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mappingFieldLabel } from '@micromatrix/shared'
 import type { FieldVO, ModuleFormProp } from '@micromatrix/shared'
 import { ref, watch } from 'vue'
 import { extractErrorMessage } from '@/api/http'
@@ -77,7 +78,7 @@ watch(visible, (open) => {
       <section>
         <div class="mb-3 text-sm font-medium">当前唯一字段</div>
         <div v-if="uniqueFields.length" class="flex flex-wrap gap-2">
-          <el-tag v-for="field in uniqueFields" :key="field.id">{{ field.label }}</el-tag>
+          <el-tag v-for="field in uniqueFields" :key="field.id">{{ mappingFieldLabel(field) }}</el-tag>
         </div>
         <el-empty v-else description="暂无；请在线索表单设置中为需要判重的字段开启“唯一值”" />
       </section>

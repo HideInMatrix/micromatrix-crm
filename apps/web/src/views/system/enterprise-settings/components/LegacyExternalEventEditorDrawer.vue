@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { externalEventWritableFormFields, mappingFieldLabel } from '@micromatrix/shared'
+import {
+  externalEventWritableFormFields,
+  isExternalEventMatchField,
+  mappingFieldLabel,
+} from '@micromatrix/shared'
 import type {
   ExternalEventTemplateInput,
   ExternalEventTemplateVO,
@@ -53,14 +57,7 @@ const externalOwner = computed({
 const matchFields = computed(() => {
   const seen = new Set<string>()
   return [...leadFields.value, ...customerFields.value]
-    .filter(
-      (f) =>
-        !f.hidden &&
-        (f.key === 'id' ||
-          ['text', 'phone', 'email', 'number', 'select', 'member', 'date', 'datetime'].includes(
-            f.type,
-          )),
-    )
+    .filter(isExternalEventMatchField)
     .filter((f) => {
       if (seen.has(f.key)) return false
       seen.add(f.key)
@@ -283,7 +280,7 @@ function changeSource(item: ExternalEventTemplateConfig['fields'][number]) {
               <el-option
                 v-for="field in matchFields"
                 :key="field.key"
-                :label="`${field.label}（${field.key}）`"
+                :label="`${mappingFieldLabel(field)}（${field.key}）`"
                 :value="field.key"
               />
             </el-select>

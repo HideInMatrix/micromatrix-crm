@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
   FILTER_OP_LABELS,
+  isVisibleFormField,
+  mappingFieldLabel,
   filterOpsForType,
   type DataSourceFilterItem,
   type DataSourceFilterOperator,
@@ -87,7 +89,7 @@ function defaultOperator(field?: FieldVO): DataSourceFilterOperator {
 }
 
 function addCondition() {
-  const field = sourceFields.value.find((item) => !item.hidden) ?? sourceFields.value[0]
+  const field = sourceFields.value.find(isVisibleFormField) ?? sourceFields.value[0]
   if (!field) return
   const conditions = [...(config.value.combineSearch?.conditions ?? [])]
   conditions.push({
@@ -239,7 +241,7 @@ function updateFixedTextValue(item: DataSourceFilterItem, value: string) {
         <el-option
           v-for="field in sourceFields"
           :key="field.id"
-          :label="field.label"
+          :label="mappingFieldLabel(field)"
           :value="field.id"
         />
       </el-select>
@@ -274,7 +276,7 @@ function updateFixedTextValue(item: DataSourceFilterItem, value: string) {
           <el-option
             v-for="field in currentFields"
             :key="field.id"
-            :label="field.label"
+            :label="mappingFieldLabel(field)"
             :value="field.id"
           />
         </el-select>

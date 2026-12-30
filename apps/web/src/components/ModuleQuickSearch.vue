@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { quickSearchFieldMap } from '@micromatrix/shared'
 import type {
   FieldVO,
   FilterCondition,
@@ -7,7 +8,11 @@ import type {
   QuickSearchQueryGroup,
 } from '@micromatrix/shared'
 import { computed, reactive } from 'vue'
-import { buildQuickSearchPayload, getQuickSearchOptions } from '@/utils/quick-search-query'
+import {
+  availableQuickSearchItems,
+  buildQuickSearchPayload,
+  getQuickSearchOptions,
+} from '@/utils/quick-search-query'
 
 const props = defineProps<{
   config: ModuleQuickSearchConfig
@@ -18,13 +23,9 @@ const emit = defineEmits<{
   reset: []
 }>()
 const values = reactive<Record<string, string>>({})
-const fieldMap = computed(
-  () => new Map(props.fields.filter((field) => !field.hidden).map((field) => [field.key, field])),
-)
+const fieldMap = computed(() => quickSearchFieldMap(props.fields))
 const visibleItems = computed(() =>
-  props.config.items.filter(
-    (item) => item.kind === 'preset_select' || fieldMap.value.has(item.fieldKey ?? ''),
-  ),
+  props.config?.enabled ? availableQuickSearchItems(props.config, props.fields) : [],
 )
 function fieldOf(item: QuickSearchItem) {
   return fieldMap.value.get(item.fieldKey ?? '')

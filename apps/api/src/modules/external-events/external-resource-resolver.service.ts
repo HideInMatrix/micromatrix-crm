@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common'
-import { filterOpsForType, hasPermission, type FilterCondition } from '@micromatrix/shared'
+import { isExternalEventMatchField, hasPermission, type FilterCondition } from '@micromatrix/shared'
 import type { AuthUser } from '../../common/auth-user'
 import { DataScopeService } from '../../common/services/data-scope.service'
 import { PrismaService } from '../../prisma.service'
@@ -25,9 +25,6 @@ interface PreparedWhere {
   system: Array<{ key: string; value: unknown }>
   issues: string[]
 }
-
-const CUSTOMER_SYSTEM_FIELDS = new Set(['id', 'name', 'owner'])
-const LEAD_SYSTEM_FIELDS = new Set(['id', 'name', 'contact', 'phone', 'owner'])
 
 /**
  * External Event 专用严格定位器。
@@ -296,16 +293,11 @@ export class ExternalResourceResolverService {
         issues.push(`字段不存在：${identity}`)
         continue
       }
-      if (!filterOpsForType(field.type).includes('eq')) {
+      if (!isExternalEventMatchField(field)) {
         issues.push(`字段不支持精确匹配：${field.label}`)
         continue
       }
       if (field.system) {
-        const allowed = target === 'customer' ? CUSTOMER_SYSTEM_FIELDS : LEAD_SYSTEM_FIELDS
-        if (!allowed.has(field.key)) {
-          issues.push(`系统字段不允许用于外部定位：${field.label}`)
-          continue
-        }
         system.push({ key: field.key, value })
       } else {
         conditions.push({ key: field.key, op: 'eq', value })

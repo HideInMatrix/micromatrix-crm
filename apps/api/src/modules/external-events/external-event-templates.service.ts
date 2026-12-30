@@ -14,6 +14,7 @@ import type {
   ExternalEventTemplateInput,
   ExternalEventTemplateVO,
   ExternalEventUserProvider,
+  FieldVO,
 } from '@micromatrix/shared'
 import { or } from '@prisma/orm-postgres/orm-client'
 import {
@@ -29,7 +30,8 @@ import {
   EXTERNAL_EVENT_LEAD_PHONE_FIELD_KEY,
   EXTERNAL_EVENT_LEAD_POOL_FIELD_KEY,
   externalEventWritableFormFields,
-  filterOpsForType,
+  isExternalEventMatchField,
+  isExternalEventPhoneField,
   hasPermission,
 } from '@micromatrix/shared'
 import type { AuthUser } from '../../common/auth-user'
@@ -170,7 +172,7 @@ export class ExternalEventTemplatesService {
     const knownMatch = new Set([
       'id',
       ...[...leadFields, ...customerFields]
-        .filter((f) => !f.hidden && filterOpsForType(f.type).includes('eq'))
+        .filter(isExternalEventMatchField)
         .flatMap((f) => [f.id, f.key]),
     ])
     const writableCustomer = new Map(
@@ -184,7 +186,7 @@ export class ExternalEventTemplatesService {
     for (const match of config.matches) {
       requireKey(match?.externalKey, '定位来源字段')
       if (typeof match?.crmFieldKey !== 'string' || !knownMatch.has(match.crmFieldKey))
-        throw new BadRequestException('定位字段未在 CRM 中配置或不可见')
+        throw new BadRequestException('定位字段不存在或不支持精确匹配')
       if (matchKeys.has(match.externalKey)) throw new BadRequestException('定位来源字段重复')
       if (matchedTargets.has(match.crmFieldKey))
         throw new BadRequestException('CRM 定位字段不能重复')
@@ -243,18 +245,21 @@ export class ExternalEventTemplatesService {
       )
     }
 
+    if (!Array.isArray(flow.fields) || flow.fields.length > 30)
+      throw new BadRequestException('字段映射不能超过 30 个')
+    if (['update', 'upsertCustomer'].includes(flow.action) && !flow.fields.length)
+      throw new BadRequestException('字段更新至少需要一个映射')
+
     const target =
       flow.action === 'convert' || flow.action === 'upsertCustomer' ? 'customer' : flow.target
-    const [lookupFields, targetFields, customerFields, leadFields] = await Promise.all([
-      this.metadata.listFields(user.tenantId, flow.target),
-      this.metadata.listFields(user.tenantId, target),
-      flow.action === 'upsertCustomer'
-        ? this.metadata.listFields(user.tenantId, 'customer')
-        : Promise.resolve([]),
-      flow.action === 'upsertCustomer'
+    const [leadFields, customerFields] = await Promise.all([
+      flow.target === 'lead' || flow.action === 'upsertCustomer'
         ? this.metadata.listFields(user.tenantId, 'lead')
-        : Promise.resolve([]),
+        : [],
+      target === 'customer' ? this.metadata.listFields(user.tenantId, 'customer') : [],
     ])
+    const lookupFields = flow.target === 'lead' ? leadFields : customerFields
+    const targetFields = target === 'lead' ? leadFields : customerFields
 
     if (flow.action === 'upsertCustomer') {
       const identity = flow.identity
@@ -262,31 +267,18 @@ export class ExternalEventTemplatesService {
       requireKey(identity.phoneExternalKey, '手机号参数')
       if (identity.phoneExternalKey === flow.nameExternalKey)
         throw new BadRequestException('姓名和手机号不能使用同一个外部参数')
-      const customerPhone = customerFields.find(
-        (field) =>
-          field.key === identity.customerPhoneFieldKey ||
-          field.id === identity.customerPhoneFieldKey,
+      const { customer: customerPhone } = this.paymentPhoneFields(
+        identity,
+        customerFields,
+        leadFields,
       )
-      const leadPhone = leadFields.find(
-        (field) =>
-          field.key === identity.leadPhoneFieldKey || field.id === identity.leadPhoneFieldKey,
+      const phoneMapping = flow.fields.find(
+        (item) =>
+          item?.source === 'event' &&
+          (item.fieldKey === customerPhone.key || item.fieldKey === customerPhone.id),
       )
-      if (
-        !customerPhone ||
-        customerPhone.hidden ||
-        customerPhone.system ||
-        !['phone', 'text'].includes(customerPhone.type) ||
-        !filterOpsForType(customerPhone.type).includes('eq')
-      ) {
-        throw new BadRequestException('客户手机号必须映射到可写的手机号或文本型自定义字段')
-      }
-      if (
-        !leadPhone ||
-        leadPhone.hidden ||
-        !['phone', 'text'].includes(leadPhone.type) ||
-        !filterOpsForType(leadPhone.type).includes('eq')
-      ) {
-        throw new BadRequestException('线索手机号必须映射到可精确匹配的手机号或文本字段')
+      if (!phoneMapping || phoneMapping.externalKey !== identity.phoneExternalKey) {
+        throw new BadRequestException('客户手机号字段必须映射到与身份匹配相同的外部手机号参数')
       }
       if (flow.owner)
         throw new BadRequestException(
@@ -296,25 +288,20 @@ export class ExternalEventTemplatesService {
 
     const knownMatch = new Set([
       'id',
-      ...lookupFields
-        .filter((field) => !field.hidden && filterOpsForType(field.type).includes('eq'))
-        .flatMap((field) => [field.id, field.key]),
+      ...lookupFields.filter(isExternalEventMatchField).flatMap((field) => [field.id, field.key]),
     ])
     const matchKeys = new Set<string>()
     const matchTargets = new Set<string>()
     for (const item of config.matches) {
       requireKey(item?.externalKey, '定位来源字段')
-      if (!knownMatch.has(item.crmFieldKey)) throw new BadRequestException('定位字段不属于目标模块')
+      if (!knownMatch.has(item.crmFieldKey))
+        throw new BadRequestException('定位字段不属于目标模块或不支持精确匹配')
       if (matchKeys.has(item.externalKey) || matchTargets.has(item.crmFieldKey))
         throw new BadRequestException('资源定位条件不能重复')
       matchKeys.add(item.externalKey)
       matchTargets.add(item.crmFieldKey)
     }
 
-    if (!Array.isArray(flow.fields) || flow.fields.length > 30)
-      throw new BadRequestException('字段映射不能超过 30 个')
-    if (['update', 'upsertCustomer'].includes(flow.action) && !flow.fields.length)
-      throw new BadRequestException('字段更新至少需要一个映射')
     const formWritableFields = externalEventWritableFormFields(
       targetFields,
       flow.action,
@@ -352,8 +339,7 @@ export class ExternalEventTemplatesService {
           throw new BadRequestException('联系人和电话系统字段不支持成员身份或选项值映射')
         }
         const field = formWritableFields.find((candidate) => candidate.key === item.fieldKey)
-        if (!field?.system)
-          throw new BadRequestException(`线索系统字段不可用：${item.fieldKey}`)
+        if (!field?.system) throw new BadRequestException(`线索系统字段不可用：${item.fieldKey}`)
         if (targets.has(field.key))
           throw new BadRequestException(`线索系统字段重复映射：${field.label}`)
         targets.add(field.key)
@@ -439,23 +425,6 @@ export class ExternalEventTemplatesService {
       )
     }
 
-    if (flow.action === 'upsertCustomer') {
-      const identity = flow.identity!
-      const customerPhone = customerFields.find(
-        (field) =>
-          field.key === identity.customerPhoneFieldKey ||
-          field.id === identity.customerPhoneFieldKey,
-      )!
-      const phoneMapping = flow.fields.find(
-        (item) =>
-          item.source === 'event' &&
-          (item.fieldKey === customerPhone.key || item.fieldKey === customerPhone.id),
-      )
-      if (!phoneMapping || phoneMapping.externalKey !== identity.phoneExternalKey) {
-        throw new BadRequestException('客户手机号字段必须映射到与身份匹配相同的外部手机号参数')
-      }
-    }
-
     if (flow.owner) {
       if (!['convert', 'create'].includes(flow.action))
         throw new BadRequestException('当前动作不允许指定新负责人')
@@ -515,6 +484,23 @@ export class ExternalEventTemplatesService {
     return Array.isArray(value) ? value.map(mapOne) : mapOne(value)
   }
 
+  private paymentPhoneFields(
+    identity: NonNullable<ExternalEventFlow['identity']>,
+    customerFields: FieldVO[],
+    leadFields: FieldVO[],
+  ) {
+    const findPhone = (fields: FieldVO[], key: string) =>
+      fields.find(
+        (field) => (field.key === key || field.id === key) && isExternalEventPhoneField(field),
+      )
+    const customer = findPhone(customerFields, identity.customerPhoneFieldKey)
+    if (!customer)
+      throw new BadRequestException('客户手机号必须映射到可写的手机号或文本型自定义字段')
+    const lead = findPhone(leadFields, identity.leadPhoneFieldKey)
+    if (!lead) throw new BadRequestException('线索手机号必须映射到可精确匹配的手机号或文本字段')
+    return { customer, lead }
+  }
+
   private async preparePaymentSync(
     user: AuthUser,
     template: ExternalEventTemplateVO,
@@ -546,25 +532,21 @@ export class ExternalEventTemplatesService {
 
     const name = rawName.trim()
     const phone = rawPhone.trim()
+    const [customerFields, leadFields] = await Promise.all([
+      this.metadata.listFields(user.tenantId, 'customer'),
+      this.metadata.listFields(user.tenantId, 'lead'),
+    ])
+    const { customer: customerPhoneField, lead: leadPhoneField } = this.paymentPhoneFields(
+      identity,
+      customerFields,
+      leadFields,
+    )
     const resolved = await this.resolver.resolvePaymentTargetOptional(
       user,
-      { name, [identity.customerPhoneFieldKey]: phone },
-      { name, [identity.leadPhoneFieldKey]: phone },
+      { name, [customerPhoneField.key]: phone },
+      { name, [leadPhoneField.key]: phone },
     )
 
-    const customerFields = await this.metadata.listFields(user.tenantId, 'customer')
-    const customerPhoneField = customerFields.find(
-      (field) =>
-        field.key === identity.customerPhoneFieldKey || field.id === identity.customerPhoneFieldKey,
-    )
-    if (
-      !customerPhoneField ||
-      customerPhoneField.hidden ||
-      customerPhoneField.system ||
-      !['phone', 'text'].includes(customerPhoneField.type)
-    ) {
-      throw new BadRequestException('客户手机号匹配字段已失效，请重新配置外部事件')
-    }
     const memberTargets = new Set(
       customerFields
         .filter((field) => field.type === 'member')

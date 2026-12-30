@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common'
-import type { CustomerFollowUpCompletionConfig, FieldVO } from '@micromatrix/shared'
+import { isFollowUpCompletionField, type CustomerFollowUpCompletionConfig, type FieldVO } from '@micromatrix/shared'
 import { ModuleFormsService } from './module-forms.service'
 import { ResourceFieldValueService } from './resource-field-value.service'
 
@@ -25,8 +25,7 @@ export class CustomerFollowUpCompletionService {
     }
     const rule = raw as CustomerFollowUpCompletionConfig
     const field = config.fields.find((item) => item.key === rule.fieldKey) ?? null
-    const supported = field && !field.hidden && !field.system &&
-      ['select', 'radio', 'checkbox', 'multiselect', 'switch'].includes(field.type)
+    const supported = field && isFollowUpCompletionField(field)
     const multi = field?.type === 'checkbox' || field?.type === 'multiselect'
     const operatorValid = (rule.operator === 'NOT_EMPTY' && field?.type !== 'switch') ||
       (multi ? rule.operator === 'CONTAINS' : rule.operator === 'EQUALS')

@@ -1,5 +1,5 @@
-import { isFieldMappingTarget } from './form-runtime'
-import type { FieldVO } from './metadata'
+import { isFieldMappingTarget, isFormConditionField } from './form-field-options'
+import { filterOpsForType, type FieldVO } from './metadata'
 
 /** External integrations expose a fixed set of CRM business actions; no user-supplied scripts. */
 export type ExternalEventUserProvider = 'CRM' | 'WECOM' | 'DINGTALK' | 'LARK'
@@ -15,6 +15,29 @@ export const EXTERNAL_EVENT_LEAD_CONTACT_FIELD_KEY = 'contact'
 export const EXTERNAL_EVENT_LEAD_PHONE_FIELD_KEY = 'phone'
 /** Reserved mapping target used to route newly-created leads into a pool. */
 export const EXTERNAL_EVENT_LEAD_POOL_FIELD_KEY = '__leadPool'
+
+const systemMatchKeys = {
+  customer: new Set(['id', 'name', 'owner']),
+  lead: new Set(['id', 'name', 'contact', 'phone', 'owner']),
+}
+
+/** 精确定位只支持可比较的单值和定位器实际处理的系统列。 */
+export function isExternalEventMatchField(field: FieldVO): boolean {
+  if (!isFormConditionField(field) || field.type === 'picture') return false
+  if (!filterOpsForType(field.type).includes('eq')) return false
+  if (!field.system) return true
+  return (
+    (field.module === 'lead' || field.module === 'customer') &&
+    systemMatchKeys[field.module].has(field.key)
+  )
+}
+
+export function isExternalEventPhoneField(field: FieldVO): boolean {
+  if (!isExternalEventMatchField(field)) return false
+  if (field.system)
+    return field.module === 'lead' && field.key === EXTERNAL_EVENT_LEAD_PHONE_FIELD_KEY
+  return isFieldMappingTarget(field) && (field.type === 'phone' || field.type === 'text')
+}
 
 /**
  * The mapping picker and server validator must derive writable targets from the

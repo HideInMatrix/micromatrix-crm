@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { FieldVO, HomeAnalyticsConfig, HomeAnalyticsWidgetConfig, HomeWidgetModule } from '@micromatrix/shared'
+import { homeAnalyticsWidgets, isHomeAnalyticsField, mappingFieldLabel } from '@micromatrix/shared'
+import type { FieldVO, HomeAnalyticsWidgetConfig, HomeWidgetModule } from '@micromatrix/shared'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { extractErrorMessage } from '@/api/http'
@@ -16,34 +17,15 @@ const moduleLabel = computed(() => props.module === 'lead' ? '线索' : '客户'
 const otherWidgetCount = computed(() => persistedWidgets.value.filter((item) => item.module !== props.module).length)
 const canAdd = computed(() => widgets.value.length + otherWidgetCount.value < 12)
 const widgets = ref<HomeAnalyticsWidgetConfig[]>([])
-const supportedTypes = new Set(['text', 'select', 'radio'])
 const fieldOptions = computed(() => ({
-  lead: formFields.value.lead.filter((field) => !field.system && !field.hidden && supportedTypes.has(field.type)),
-  customer: formFields.value.customer.filter((field) => !field.system && !field.hidden && supportedTypes.has(field.type)),
+  lead: formFields.value.lead.filter((field) => isHomeAnalyticsField(field)),
+  customer: formFields.value.customer.filter((field) => isHomeAnalyticsField(field)),
 }))
 const chartOptions = [
   { label: '南丁格尔玫瑰图', value: 'donut' },
   { label: '柱状图', value: 'bar' },
   { label: '排行列表', value: 'list' },
 ]
-
-// 兼容已存在的线索来源默认统计：客户模块的配置不能把它意外覆盖。
-function effectiveWidgets(config: HomeAnalyticsConfig, leadFields: FieldVO[]): HomeAnalyticsWidgetConfig[] {
-  if (config.widgets !== undefined) return config.widgets.map((item) => ({ ...item }))
-  const field = leadFields.find((item) =>
-    item.key === config.leadSourceFieldKey &&
-    !item.system && !item.hidden && supportedTypes.has(item.type),
-  ) ?? leadFields.find((item) =>
-    item.key === 'cf_source' && !item.system && !item.hidden && supportedTypes.has(item.type),
-  )
-  return field ? [{
-    id: 'default-lead-source',
-    title: '渠道来源分析',
-    module: 'lead',
-    fieldKey: field.key,
-    chartType: 'donut',
-  }] : []
-}
 
 async function load() {
   loading.value = true
@@ -53,7 +35,7 @@ async function load() {
       metadataApi.formConfig('customer'),
     ])
     formFields.value = { lead: lead.fields, customer: customer.fields }
-    persistedWidgets.value = effectiveWidgets(lead.formProp.homeAnalytics ?? {}, lead.fields)
+    persistedWidgets.value = homeAnalyticsWidgets(lead.formProp.homeAnalytics ?? {}, lead.fields)
     widgets.value = persistedWidgets.value
       .filter((item) => item.module === props.module)
       .map((item) => ({ ...item }))
@@ -106,7 +88,7 @@ async function save() {
     // 每次保存前重新读取配置，避免两个模块之间相互覆盖。
     const { data: lead } = await metadataApi.formConfig('lead')
     const config = lead.formProp.homeAnalytics ?? {}
-    const previous = effectiveWidgets(config, lead.fields)
+    const previous = homeAnalyticsWidgets(config, lead.fields)
     const firstIndex = previous.findIndex((item) => item.module === props.module)
     const insertionIndex = firstIndex < 0
       ? previous.filter((item) => item.module !== props.module).length
@@ -165,7 +147,7 @@ watch(visible, (open) => {
           <div class="space-y-1">
             <div class="text-sm text-[var(--el-text-color-regular)]">分组字段</div>
             <el-select v-model="item.fieldKey" class="w-full" filterable placeholder="选择动态表单字段">
-              <el-option v-for="field in fieldOptions[item.module]" :key="field.key" :value="field.key" :label="field.label" />
+              <el-option v-for="field in fieldOptions[item.module]" :key="field.key" :value="field.key" :label="mappingFieldLabel(field)" />
             </el-select>
           </div>
           <div class="col-span-2 space-y-1">

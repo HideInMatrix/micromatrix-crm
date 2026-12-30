@@ -1,5 +1,5 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
-import type { FieldVO } from '@micromatrix/shared'
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
+import { isPoolVisibilityField, type FieldVO } from '@micromatrix/shared'
 import type { AuthUser } from '../../common/auth-user'
 import { PrismaService } from '../../prisma.service'
 
@@ -148,9 +148,12 @@ export class CluePoolConfigService {
   private async assertHiddenFields(organizationId: string, hiddenFieldIds: string[]) {
     if (!hiddenFieldIds.length) return
     const fields = await this.metadata.listFields(organizationId, 'lead')
-    const ids = new Set(fields.map((field) => field.id))
-    const unknown = hiddenFieldIds.find((id) => !ids.has(id))
-    if (unknown) throw new NotFoundException(`线索字段「${unknown}」不存在`)
+    const fieldMap = new Map(fields.map((field) => [field.id, field]))
+    for (const id of hiddenFieldIds) {
+      const field = fieldMap.get(id)
+      if (!field) throw new NotFoundException(`线索字段「${id}」不存在`)
+      if (!isPoolVisibilityField(field)) throw new BadRequestException('线索名称固定显示，不能隐藏')
+    }
   }
 
   private async assertPoolManager(user: AuthUser, poolId: string) {
@@ -206,7 +209,7 @@ export class CluePoolConfigService {
           fieldId: field.id,
           fieldName: field.label,
           enable: !hidden.has(field.id),
-          editable: field.key !== 'name',
+          editable: isPoolVisibilityField(field),
         })),
         pickRule: pool.pickRule
           ? {

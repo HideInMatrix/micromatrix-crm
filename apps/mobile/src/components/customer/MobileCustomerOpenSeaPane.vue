@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { poolFormFields } from '@micromatrix/shared'
 import type {
   CustomerVO,
   FieldVO,
@@ -60,10 +61,8 @@ const currentPool = computed(
 const poolDropdownOptions = computed(() =>
   pools.value.map((pool) => ({ text: pool.name, value: pool.id })),
 )
-const listFields = computed(() => {
-  const hiddenIds = new Set(currentPool.value?.hiddenFieldIds ?? [])
-  return fields.value.filter((field) => !hiddenIds.has(field.id))
-})
+const listFields = computed(() => poolFormFields(fields.value, currentPool.value?.hiddenFieldIds))
+
 async function init() {
   try {
     const [{ data: poolData }, { data: config }] = await Promise.all([
@@ -230,7 +229,7 @@ onActivated(() => {
       v-model:filters="filters"
       v-model:quick-groups="quickGroups"
       v-model:keyword="poolKeyword"
-      :fields="fields"
+      :fields="listFields"
       :config="quickSearch"
       @search="reload"
     >

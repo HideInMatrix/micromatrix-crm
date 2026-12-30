@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import {
+  isQuickSearchField,
+  isQuickSearchTextField,
+  mappingFieldLabel,
+  quickSearchOperators,
+} from '@micromatrix/shared'
 import type {
   FieldVO,
   ModuleQuickSearchConfig,
@@ -21,33 +27,8 @@ function defaultConfig(): ModuleQuickSearchConfig {
   return { enabled: false, showAdvancedFilter: true, showSavedViews: true, items: [] }
 }
 const config = ref<ModuleQuickSearchConfig>(defaultConfig())
-const conditionFields = computed(() =>
-  fields.value.filter(
-    (field) => !field.hidden && field.type !== 'formula' && field.type !== 'sub_product',
-  ),
-)
-const supported = computed(() =>
-  fields.value.filter(
-    (field) =>
-      !field.hidden &&
-      [
-        'text',
-        'textarea',
-        'phone',
-        'email',
-        'number',
-        'currency',
-        'percent',
-        'date',
-        'datetime',
-        'select',
-        'radio',
-      ].includes(field.type),
-  ),
-)
-const textFields = computed(() =>
-  supported.value.filter((field) => ['text', 'textarea', 'phone', 'email'].includes(field.type)),
-)
+const supported = computed(() => fields.value.filter(isQuickSearchField))
+const textFields = computed(() => supported.value.filter(isQuickSearchTextField))
 const selectFields = computed(() =>
   supported.value.filter((field) => ['select', 'radio'].includes(field.type)),
 )
@@ -63,20 +44,9 @@ function isTextField(item: QuickSearchItem) {
 }
 
 function operators(item: QuickSearchItem) {
-  const type = fields.value.find((field) => field.key === item.fieldKey)?.type
-  if (type === 'date' || type === 'datetime') {
-    return [
-      { value: 'gte', label: '不早于' },
-      { value: 'lte', label: '不晚于' },
-    ]
-  }
-  if (['text', 'textarea', 'phone', 'email'].includes(type ?? '')) {
-    return [
-      { value: 'contains', label: '包含' },
-      { value: 'eq', label: '等于' },
-    ]
-  }
-  return [{ value: 'eq', label: '等于' }]
+  const field = fields.value.find((value) => value.key === item.fieldKey)
+  const labels = { gte: '不早于', lte: '不晚于', contains: '包含', eq: '等于' }
+  return field ? quickSearchOperators(field).map((value) => ({ value, label: labels[value] })) : []
 }
 
 function changedField(item: QuickSearchItem) {
@@ -275,7 +245,7 @@ watch(
               <el-option
                 v-for="field in supported"
                 :key="field.key"
-                :label="field.label"
+                :label="mappingFieldLabel(field)"
                 :value="field.key"
               />
             </el-select>
@@ -308,7 +278,7 @@ watch(
             <el-option
               v-for="field in textFields"
               :key="field.key"
-              :label="field.label"
+              :label="mappingFieldLabel(field)"
               :value="field.key"
               :disabled="field.key === item.fieldKey"
             />
@@ -350,7 +320,8 @@ watch(
               <FilterConditionEditor
                 v-model="option.conditions"
                 v-model:search-mode="option.searchMode"
-                :fields="conditionFields"
+                :fields="fields"
+                include-hidden
                 :members="fieldRefs.members.value"
                 :dept-tree="fieldRefs.deptTree.value"
                 :show-search-mode="true"

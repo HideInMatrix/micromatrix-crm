@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isOptionLinkTarget, mappingFieldLabel } from '@micromatrix/shared'
+import { isOptionLinkTarget, isVisibleFormField, mappingFieldLabel } from '@micromatrix/shared'
 import type {
   FieldConfig,
   FieldLinkOption,
@@ -24,7 +24,7 @@ const canShowControl = computed(() =>
 const canLink = computed(() => ['select', 'multiselect'].includes(props.fieldType))
 const visibilityTargets = computed(() =>
   props.fields.filter(
-    (field) => !field.system && !field.hidden && field.id !== props.currentFieldId,
+    (field) => !field.system && isVisibleFormField(field) && field.id !== props.currentFieldId,
   ),
 )
 const linkTargetFields = computed(() =>

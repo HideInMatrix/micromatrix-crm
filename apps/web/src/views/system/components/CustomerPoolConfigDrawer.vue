@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPoolVisibilityField, mappingFieldLabel } from '@micromatrix/shared'
 import type { FieldVO } from '@micromatrix/shared'
 import { computed, reactive, ref, watch } from 'vue'
 import { extractErrorMessage } from '@/api/http'
@@ -120,9 +121,7 @@ const scopeOptions = computed(() => [
   })),
   ...refs.roles.value.map((item) => ({ label: `角色：${item.name}`, value: `role:${item.id}` })),
 ])
-const hiddenFields = computed(() =>
-  props.fields.filter((field) => !field.hidden && field.key !== 'name'),
-)
+const hiddenFields = computed(() => props.fields.filter(isPoolVisibilityField))
 
 function canonical(token: string) {
   if (token.startsWith('user:') || token.startsWith('dept:') || token.startsWith('role:'))
@@ -441,7 +440,7 @@ watch(visible, async (open) => {
       <el-divider content-position="left">列设置</el-divider>
       <el-checkbox-group v-model="form.hiddenFieldIds" class="grid grid-cols-4 gap-2">
         <el-checkbox v-for="field in hiddenFields" :key="field.id" :value="field.id"
-          >隐藏 {{ field.label }}</el-checkbox
+          >隐藏 {{ mappingFieldLabel(field) }}</el-checkbox
         >
       </el-checkbox-group>
       <div class="mt-2 text-xs text-[var(--el-text-color-secondary)]">

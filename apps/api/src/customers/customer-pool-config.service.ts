@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
-import type { FieldVO } from '@micromatrix/shared'
+import { isPoolVisibilityField, type FieldVO } from '@micromatrix/shared'
 import type { AuthUser } from '../common/auth-user'
 import { MetadataService } from '../modules/metadata/metadata.service'
 import { CustomerPoolRepository } from '../modules/pool-rules/customer-pool.repository'
@@ -147,11 +147,10 @@ export class CustomerPoolConfigService {
     if (!hiddenFieldIds.length) return
     const fields = await this.metadata.listFields(organizationId, 'customer')
     const fieldMap = new Map(fields.map((field) => [field.id, field]))
-    const unknown = hiddenFieldIds.find((id) => !fieldMap.has(id))
-    if (unknown) throw new NotFoundException(`客户字段「${unknown}」不存在`)
-    const name = fields.find((field) => field.key === 'name')
-    if (name && hiddenFieldIds.includes(name.id)) {
-      throw new BadRequestException('客户名称固定显示，不能隐藏')
+    for (const id of hiddenFieldIds) {
+      const field = fieldMap.get(id)
+      if (!field) throw new NotFoundException(`客户字段「${id}」不存在`)
+      if (!isPoolVisibilityField(field)) throw new BadRequestException('客户名称固定显示，不能隐藏')
     }
   }
 
@@ -194,7 +193,7 @@ export class CustomerPoolConfigService {
           fieldId: field.id,
           fieldName: field.label,
           enable: !hidden.has(field.id),
-          editable: field.key !== 'name',
+          editable: isPoolVisibilityField(field),
         })),
         pickRule: pool.pickRule
           ? {

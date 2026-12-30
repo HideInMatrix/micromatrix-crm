@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common'
 import {
   hasPermission,
+  isHomeAnalyticsField,
+  homeAnalyticsWidgets,
   type FieldVO,
   type HomeAnalyticsChannelItem,
   type HomeAnalyticsPerformanceItem,
@@ -71,21 +73,7 @@ export class HomeAnalyticsService {
     const sourceField =
       this.fieldByKey(leadConfig.fields, leadAnalytics.leadSourceFieldKey) ??
       this.fieldByKey(leadConfig.fields, 'cf_source')
-    // widgets 缺失时展示一次兼容性默认组件；明确配置 [] 则不展示。
-    const widgetConfigs: HomeAnalyticsWidgetConfig[] =
-      leadAnalytics.widgets ??
-      (sourceField && !sourceField.system && !sourceField.hidden
-        ? [
-            {
-              id: 'default-lead-source',
-              title: '渠道来源分析',
-              module: 'lead',
-              fieldKey: sourceField.key,
-              chartType: 'donut',
-              period: '7d',
-            },
-          ]
-        : [])
+    const widgetConfigs = homeAnalyticsWidgets(leadAnalytics, leadConfig.fields)
     const canReadCustomers = (user.roles ?? []).some((role) =>
       hasPermission(role.permissions, 'menu:customer'),
     )
@@ -95,9 +83,7 @@ export class HomeAnalyticsService {
         widget.module === 'lead' ? leadConfig.fields : customerConfig.fields,
         widget.fieldKey,
       )
-      return Boolean(
-        field && !field.system && !field.hidden && ['text', 'select', 'radio'].includes(field.type),
-      )
+      return Boolean(field && isHomeAnalyticsField(field))
     })
     const resultField = this.fieldByKey(
       customerConfig.fields,

@@ -2,6 +2,9 @@
 import {
   FILTER_OP_LABELS,
   filterOpsForType,
+  isFormConditionField,
+  isVisibleFormField,
+  mappingFieldLabel,
   type DepartmentVO,
   type FieldVO,
   type FilterCondition,
@@ -17,6 +20,7 @@ const props = withDefaults(
     fields: FieldVO[]
     members: MemberOption[]
     deptTree: DepartmentVO[]
+    includeHidden?: boolean
     showSearchMode?: boolean
     teleported?: boolean
   }>(),
@@ -27,7 +31,9 @@ const conditions = defineModel<FilterCondition[]>({ required: true })
 const searchMode = defineModel<'AND' | 'OR'>('searchMode', { default: 'AND' })
 
 const filterableFields = computed(() =>
-  props.fields.filter((field) => !field.hidden && field.type !== 'formula'),
+  props.fields.filter(
+    (field) => isFormConditionField(field) && (props.includeHidden || isVisibleFormField(field)),
+  ),
 )
 
 function fieldOf(key: string): FieldVO | undefined {
@@ -101,7 +107,7 @@ defineExpose({ getValidConditions, hasIncompleteCondition })
         <el-option
           v-for="field in filterableFields"
           :key="field.key"
-          :label="field.label"
+          :label="mappingFieldLabel(field)"
           :value="field.key"
         />
       </el-select>

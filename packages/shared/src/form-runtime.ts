@@ -1,25 +1,12 @@
 import type { DataSourceRecordVO, FieldLinkOption, FieldVO, FormLinkScenario } from './metadata'
 
-function isWritableValueField(field: FieldVO): boolean {
-  return !['alert', 'formula', 'sub_product'].includes(field.type)
-}
-
-/** 普通字段映射只写动态字段。hidden 只控制展示，不影响映射资格。 */
-export function isFieldMappingTarget(field: FieldVO): boolean {
-  return !field.system && isWritableValueField(field)
-}
-
-export function isDataSourceMappingTarget(field: FieldVO, sourceId?: string): boolean {
-  return field.id !== sourceId && isFieldMappingTarget(field)
-}
-
-export function isSubTableMappingTarget(field: FieldVO): boolean {
-  return !field.system && field.type === 'sub_product'
-}
-
-export function isOptionLinkTarget(field: FieldVO): boolean {
-  return isFieldMappingTarget(field) && ['select', 'multiselect'].includes(field.type)
-}
+import {
+  isDataSourceMappingTarget,
+  isFieldMappingTarget,
+  isFormValueField,
+  isOptionLinkTarget,
+  isSubTableMappingTarget,
+} from './form-field-options'
 
 export interface FormRuntimeState {
   values: Record<string, unknown>
@@ -231,7 +218,7 @@ export function convertLinkedFieldValue(target: FieldVO, source: FieldVO, value:
 export function isFormLinkFieldCompatible(target: FieldVO, source: FieldVO): boolean {
   // 跟进计划转跟进记录时支持预填跟进内容等系统字段。
   const writable =
-    target.module === 'followRecord' ? isWritableValueField(target) : isFieldMappingTarget(target)
+    target.module === 'followRecord' ? isFormValueField(target) : isFieldMappingTarget(target)
   if (!writable) return false
   if (['picture', 'attachment'].includes(target.type)) return false
   if (['alert', 'sub_product', 'picture', 'attachment'].includes(source.type)) return false

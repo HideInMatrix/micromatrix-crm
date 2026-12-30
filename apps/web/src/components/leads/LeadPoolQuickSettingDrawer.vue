@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isPoolVisibilityField, mappingFieldLabel } from '@micromatrix/shared'
 import type { FieldVO } from '@micromatrix/shared'
 import { computed, reactive, ref, watch } from 'vue'
 import { extractErrorMessage } from '@/api/http'
@@ -48,8 +49,8 @@ const scopeOptions = computed(() => [
 
 const hiddenFieldOptions = computed(() =>
   props.fields
-    .filter((field) => !field.hidden && field.key !== 'name')
-    .map((field) => ({ label: field.label, value: field.id })),
+    .filter(isPoolVisibilityField)
+    .map((field) => ({ label: mappingFieldLabel(field), value: field.id })),
 )
 
 function canonicalScope(token: string) {

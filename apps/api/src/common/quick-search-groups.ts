@@ -1,11 +1,11 @@
 import { BadRequestException } from '@nestjs/common'
-import { filterOpsForType, type FieldVO, type FilterCondition, type QuickSearchQueryGroup } from '@micromatrix/shared'
+import { filterOpsForType, isFormConditionField, type FieldVO, type FilterCondition, type QuickSearchQueryGroup } from '@micromatrix/shared'
 
 /** 仅接收已存在、可查询字段，避免 OR 组中未知字段导致错误地命中全表。 */
 export function validateQuickSearchGroups(raw: unknown, fields: FieldVO[]): QuickSearchQueryGroup[] {
   if (raw === undefined || raw === null) return []
   if (!Array.isArray(raw) || raw.length > 12) throw new BadRequestException('快捷搜索条件组无效')
-  const fieldMap = new Map(fields.filter((field) => !field.hidden && field.type !== 'formula').map((field) => [field.key, field]))
+  const fieldMap = new Map(fields.filter(isFormConditionField).map((field) => [field.key, field]))
   return raw.map((group: unknown) => {
     if (!group || typeof group !== 'object') throw new BadRequestException('快捷搜索条件组格式错误')
     const candidate = group as Record<string, unknown>

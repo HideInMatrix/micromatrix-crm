@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isFollowUpCompletionField, mappingFieldLabel } from '@micromatrix/shared'
 import type { CustomerFollowUpCompletionConfig, FieldVO } from '@micromatrix/shared'
 import { computed, ref, watch } from 'vue'
 import { extractErrorMessage } from '@/api/http'
@@ -17,9 +18,7 @@ const completionFieldKey = ref('')
 const completionOperator = ref<CustomerFollowUpCompletionConfig['operator']>('EQUALS')
 const completionValues = ref<string[]>([])
 const completionSaving = ref(false)
-const completionFields = computed(() => fields.value.filter((field) =>
-  !field.system && !field.hidden && ['select', 'radio', 'checkbox', 'multiselect', 'switch'].includes(field.type),
-))
+const completionFields = computed(() => fields.value.filter(isFollowUpCompletionField))
 const completionField = computed(() => completionFields.value.find((field) => field.key === completionFieldKey.value) ?? null)
 const completionIsMultiple = computed(() => completionField.value?.type === 'checkbox' || completionField.value?.type === 'multiselect')
 const completionValueOptions = computed(() => {
@@ -55,14 +54,13 @@ function scopeLabel(tokens: string[]) {
 async function load() {
   loading.value = true
   try {
-    const [{ data }, { data: fieldList }, { data: formConfig }] = await Promise.all([
+    const [{ data }, { data: formConfig }] = await Promise.all([
       resourcePoolApi.customerSettingsPage({ pageSize: 200 }),
-      metadataApi.fields('customer'),
       metadataApi.formConfig('customer'),
       refs.members.value.length ? Promise.resolve(null) : refs.load(),
     ])
     pools.value = data.list
-    fields.value = fieldList
+    fields.value = formConfig.fields
     const rule = formConfig.formProp.customerFollowUpCompletion
     completionEnabled.value = rule?.enabled ?? false
     completionFieldKey.value = rule?.fieldKey ?? ''
@@ -200,7 +198,7 @@ watch(visible, (open) => {
         <div class="grid grid-cols-1 items-end gap-3 md:grid-cols-[minmax(180px,1fr)_180px_minmax(220px,1.2fr)_auto]">
         <el-form-item label="判断字段" class="!mb-0">
           <el-select v-model="completionFieldKey" class="w-full" placeholder="选择客户字段" :disabled="!completionEnabled" filterable>
-            <el-option v-for="field in completionFields" :key="field.id" :label="field.label" :value="field.key" />
+            <el-option v-for="field in completionFields" :key="field.id" :label="mappingFieldLabel(field)" :value="field.key" />
           </el-select>
         </el-form-item>
         <el-form-item label="判断条件" class="!mb-0">

@@ -3,6 +3,7 @@ import {
   type CustomerVO,
   type FieldVO,
   type FilterCondition,
+  poolFormFields,
   type ModuleQuickSearchConfig,
   type QuickSearchQueryGroup,
 } from '@micromatrix/shared'
@@ -93,6 +94,7 @@ const currentPool = computed(
 )
 const canImport = computed(() => auth.hasPerm('customerPool:import'))
 const canExport = computed(() => auth.hasPerm('customerPool:export'))
+const searchFields = computed(() => poolFormFields(fields.value, currentPool.value?.hiddenFieldIds))
 const defaultColumnKeys = computed(() =>
   fields.value.filter((field) => field.showInList && !field.hidden).map((field) => field.key),
 )
@@ -396,7 +398,7 @@ onMounted(async () => {
         </div>
         <ModuleQuickSearch
           :config="quickSearch"
-          :fields="fields"
+          :fields="searchFields"
           @search="handleQuickSearch"
           @reset="resetQuickSearch"
         />
