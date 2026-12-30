@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isOptionLinkTarget, mappingFieldLabel } from '@micromatrix/shared'
 import type {
   FieldConfig,
   FieldLinkOption,
@@ -21,13 +22,13 @@ const canShowControl = computed(() =>
   ['select', 'multiselect', 'radio', 'checkbox'].includes(props.fieldType),
 )
 const canLink = computed(() => ['select', 'multiselect'].includes(props.fieldType))
-const targetFields = computed(() =>
+const visibilityTargets = computed(() =>
   props.fields.filter(
     (field) => !field.system && !field.hidden && field.id !== props.currentFieldId,
   ),
 )
 const linkTargetFields = computed(() =>
-  targetFields.value.filter((field) => ['select', 'multiselect'].includes(field.type)),
+  props.fields.filter((field) => field.id !== props.currentFieldId && isOptionLinkTarget(field)),
 )
 const linkTarget = computed(() =>
   linkTargetFields.value.find((field) => field.id === config.value.linkProp?.targetField),
@@ -154,7 +155,7 @@ function updateTarget(option: FieldLinkOption, value: string | string[]) {
         class="w-full"
       >
         <el-option
-          v-for="field in targetFields"
+          v-for="field in visibilityTargets"
           :key="field.id"
           :label="field.label"
           :value="field.id"
@@ -195,7 +196,7 @@ function updateTarget(option: FieldLinkOption, value: string | string[]) {
           <el-option
             v-for="field in linkTargetFields"
             :key="field.id"
-            :label="field.label"
+            :label="mappingFieldLabel(field)"
             :value="field.id"
           />
         </el-select>

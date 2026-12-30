@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { externalEventWritableFormFields } from '@micromatrix/shared'
+import { externalEventWritableFormFields, mappingFieldLabel } from '@micromatrix/shared'
 import type {
   ExternalEventTemplateInput,
   ExternalEventTemplateVO,
@@ -384,7 +384,7 @@ function changeSource(item: ExternalEventTemplateConfig['fields'][number]) {
                   (f) => mapping.source !== 'leadOwner' || f.type === 'member',
                 )"
                 :key="field.id"
-                :label="`${field.label}${field.hidden ? '（已隐藏）' : ''}（${field.key}）`"
+                :label="`${mappingFieldLabel(field)}（${field.key}）`"
                 :value="field.key"
               />
             </el-select>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
+  isFieldMappingTarget,
   isFormLinkFieldCompatible,
+  mappingFieldLabel,
   type FieldVO,
   type FormLinkProp,
   type FormLinkScenario,
@@ -34,7 +36,7 @@ const formModel = ref<FormLinkScenario>({ key: props.scenarioKey, linkFields: []
 
 const savedTargetFields = computed(() =>
   props.targetFields.filter(
-    (field) => !isDraftField(field) && !field.system && field.type !== 'formula',
+    (field) => !isDraftField(field) && isFieldMappingTarget(field),
   ),
 )
 
@@ -217,7 +219,7 @@ function save() {
               <el-option
                 v-for="option in targetOptions(line.current)"
                 :key="option.id"
-                :label="option.label"
+                :label="mappingFieldLabel(option)"
                 :value="option.id"
               />
             </el-select>
@@ -234,7 +236,7 @@ function save() {
               <el-option
                 v-for="option in sourceOptions(line.current)"
                 :key="option.id"
-                :label="option.label"
+                :label="mappingFieldLabel(option)"
                 :value="option.id"
               />
             </el-select>

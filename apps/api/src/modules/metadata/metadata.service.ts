@@ -366,7 +366,8 @@ export class MetadataService {
     for (const [key, value] of Object.entries(runtime.values)) {
       const field = fields.get(key)
       if (!field || !isCustomFieldKey(key) || field.type === 'formula') continue
-      if (runtime.visibleByFieldId[field.id] === false) continue
+      const mappedHiddenField = field.hidden && runtime.mappedFieldIds.has(field.id)
+      if (runtime.visibleByFieldId[field.id] === false && !mappedHiddenField) continue
       if (!valueWithinOptionRange(value, runtime.optionRangesByFieldId[field.id])) {
         throw new BadRequestException(`「${field.label}」当前值不在字段联动允许范围内`)
       }

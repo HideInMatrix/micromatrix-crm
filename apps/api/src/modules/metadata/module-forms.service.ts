@@ -6,7 +6,11 @@ import {
   evaluateFormula,
   FORM_LINK_SCENARIO_KEYS,
   formulaVariables,
+  isDataSourceMappingTarget,
+  isFieldMappingTarget,
   isFormLinkFieldCompatible,
+  isOptionLinkTarget,
+  isSubTableMappingTarget,
   isSubTableFieldType,
   MOBILE_SELECT_MODES,
   supportsMobileSearchSelect,
@@ -1684,7 +1688,7 @@ export class ModuleFormsService {
         const target = byId.get(link.targetField)
         if (!target) throw new BadRequestException('字段联动引用的目标字段不存在')
         if (target.id === field.id) throw new BadRequestException('字段不能联动自身')
-        if (!['select', 'multiselect'].includes(target.type)) {
+        if (!isOptionLinkTarget(target)) {
           throw new BadRequestException('字段联动目标必须是单选或多选下拉字段')
         }
         const targetOptions = new Set((target.options ?? []).map((option) => option.value))
@@ -1710,24 +1714,22 @@ export class ModuleFormsService {
       for (const item of field.config?.linkFields ?? []) {
         const target = byId.get(item.current)
         if (!target) throw new BadRequestException('数据源填充引用的当前表单字段不存在')
-        if (target.type === 'formula' || target.type === 'sub_product') {
-          throw new BadRequestException('数据源顶层填充不能直接写入公式或子表字段')
+        if (!isDataSourceMappingTarget(target, field.id)) {
+          throw new BadRequestException(`「${target.label}」不能作为数据源填充目标`)
         }
       }
 
       for (const parentLink of field.config?.childLinkFields ?? []) {
         const parent = byId.get(parentLink.current)
-        if (!parent || parent.type !== 'sub_product') {
+        if (!parent || !isSubTableMappingTarget(parent)) {
           throw new BadRequestException('数据源子表填充必须指向当前表单的子表字段')
         }
-        const childIds = new Set((parent.subFields ?? []).map((subField) => subField.id))
+        const children = new Map((parent.subFields ?? []).map((child) => [child.id, child]))
         for (const childLink of parentLink.childLinks) {
-          if (!childIds.has(childLink.current)) {
-            throw new BadRequestException('数据源子表填充引用的当前子字段不存在')
-          }
-          const target = parent.subFields?.find((subField) => subField.id === childLink.current)
-          if (target?.type === 'formula') {
-            throw new BadRequestException('数据源子表填充不能直接写入公式字段')
+          const target = children.get(childLink.current)
+          if (!target) throw new BadRequestException('数据源子表填充引用的当前子字段不存在')
+          if (!isFieldMappingTarget(target)) {
+            throw new BadRequestException(`「${target.label}」不能作为子表填充目标`)
           }
         }
       }

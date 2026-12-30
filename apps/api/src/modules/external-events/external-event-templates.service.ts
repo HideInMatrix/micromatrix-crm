@@ -352,9 +352,7 @@ export class ExternalEventTemplatesService {
           throw new BadRequestException('联系人和电话系统字段不支持成员身份或选项值映射')
         }
         const field = formWritableFields.find((candidate) => candidate.key === item.fieldKey)
-        const expectedType =
-          item.fieldKey === EXTERNAL_EVENT_LEAD_CONTACT_FIELD_KEY ? 'text' : 'phone'
-        if (!field || !field.system || field.type !== expectedType)
+        if (!field?.system)
           throw new BadRequestException(`线索系统字段不可用：${item.fieldKey}`)
         if (targets.has(field.key))
           throw new BadRequestException(`线索系统字段重复映射：${field.label}`)

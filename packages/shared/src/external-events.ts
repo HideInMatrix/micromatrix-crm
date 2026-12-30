@@ -1,3 +1,4 @@
+import { isFieldMappingTarget } from './form-runtime'
 import type { FieldVO } from './metadata'
 
 /** External integrations expose a fixed set of CRM business actions; no user-supplied scripts. */
@@ -27,8 +28,7 @@ export function externalEventWritableFormFields(
   target: ExternalEventTarget,
 ): FieldVO[] {
   return fields.filter((field) => {
-    if (['formula', 'sub_product'].includes(field.type)) return false
-    if (!field.system) return true
+    if (!field.system) return isFieldMappingTarget(field)
     if (action !== 'create' || target !== 'lead') return false
     return (
       (field.key === EXTERNAL_EVENT_LEAD_CONTACT_FIELD_KEY && field.type === 'text') ||

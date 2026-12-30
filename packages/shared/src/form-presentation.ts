@@ -1,5 +1,9 @@
 import type { FieldVO, FormAlertConfig, ModuleFormProp } from './metadata'
 
+export function mappingFieldLabel(field: FieldVO): string {
+  return field.hidden ? `${field.label}（已隐藏）` : field.label
+}
+
 export const DEFAULT_ALERT_TEXT = '家长手机号为全局查重主键，重复录入将被拦截并提示归属人。'
 
 export const DEFAULT_ALERT_CONFIG = {

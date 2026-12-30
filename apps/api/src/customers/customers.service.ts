@@ -16,6 +16,7 @@ import {
   ImportResultVO,
   PaginatedResult,
   hasPermission,
+  isFieldMappingTarget,
 } from '@micromatrix/shared'
 import type { AuthUser } from '../common/auth-user'
 import {
@@ -906,14 +907,11 @@ export class CustomersService {
     for (const [identity, value] of entries) {
       const field = fieldMap.get(identity)
       if (!field) throw new BadRequestException(`客户字段不存在：${identity}`)
-      if (field.system) {
-        throw new BadRequestException(`系统字段「${field.label}」不允许通过动态更新写入`)
-      }
-      // Only configured event mappings may target hidden fields. The direct set API stays restricted.
-      if (field.hidden && source !== 'template')
+      if (!isFieldMappingTarget(field))
+        throw new BadRequestException(`「${field.label}」不支持字段映射`)
+      // 未经模板映射的直接 set 接口仍受表单可见性约束。
+      if (source === 'direct' && field.hidden)
         throw new BadRequestException(`「${field.label}」当前不可编辑`)
-      if (field.type === 'formula') throw new BadRequestException('计算字段不支持外部写入')
-      if (field.type === 'sub_product') throw new BadRequestException('子表格不支持外部写入')
       if (Object.prototype.hasOwnProperty.call(values, field.key)) {
         throw new BadRequestException(`字段「${field.label}」被重复指定`)
       }

@@ -14,7 +14,7 @@ import {
   LeadVO,
   type MessageTaskEvent,
   PaginatedResult,
-  externalEventWritableFormFields,
+  isFieldMappingTarget,
   hasPermission,
 } from '@micromatrix/shared'
 import type { AuthUser } from '../../common/auth-user'
@@ -790,7 +790,7 @@ export class LeadsService {
     if (!Object.keys(input).length) throw new BadRequestException('至少指定一个线索字段')
     const fields = await this.metadata.listFields(user.tenantId, 'lead')
     const writable = new Map(
-      externalEventWritableFormFields(fields, 'update', 'lead').flatMap((f) => [
+      fields.filter(isFieldMappingTarget).flatMap((f) => [
         [f.id, f] as const,
         [f.key, f] as const,
       ]),
@@ -2250,20 +2250,12 @@ export class LeadsService {
       owner: lead.owner,
       ...(values.get(lead.id) ?? {}),
     }
-    const scenario = 'CLUE_TO_CUSTOMER'
-    const linkedValues = await this.moduleForms.resolveFormLink(
+    return this.moduleForms.resolveFormLink(
       tenantId,
       module,
       'lead',
-      scenario,
+      'CLUE_TO_CUSTOMER',
       sourceValues,
-    )
-    const targetFields = await this.metadata.fieldsMap(tenantId, module)
-    return Object.fromEntries(
-      Object.entries(linkedValues).filter(([key]) => {
-        const field = targetFields.get(key)
-        return Boolean(field && !field.system && field.type !== 'formula')
-      }),
     )
   }
 

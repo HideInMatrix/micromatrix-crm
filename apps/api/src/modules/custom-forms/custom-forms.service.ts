@@ -9,6 +9,8 @@ import {
   filterOpsForType,
   formatLocationValue,
   isBuiltinDataSourceType,
+  isDataSourceLinkCompatible,
+  isSubTableMappingTarget,
   splitLocationValue,
   type BuiltinDataSourceType,
   type FieldConfig,
@@ -2552,25 +2554,6 @@ export class CustomFormsService {
     return this.metadata.listFields(user.tenantId, formKey)
   }
 
-  private dataSourceLinkCompatible(target: FieldVO, source: FieldVO): boolean {
-    if (target.type === 'text' || target.type === 'textarea') {
-      return !['sub_product', 'picture', 'attachment'].includes(source.type)
-    }
-    if (['number', 'currency', 'percent'].includes(target.type)) {
-      return ['number', 'currency', 'percent', 'formula'].includes(source.type)
-    }
-    if (['select', 'multiselect'].includes(target.type)) {
-      return ['select', 'multiselect', 'radio', 'checkbox'].includes(source.type)
-    }
-    if (['data_source', 'data_source_multiple'].includes(target.type)) {
-      return (
-        ['data_source', 'data_source_multiple'].includes(source.type) &&
-        target.config?.dataSourceType === source.config?.dataSourceType
-      )
-    }
-    return target.type === source.type
-  }
-
   private async validateDataSourceLinkageConfig(
     user: AuthUser,
     currentFormId: string,
@@ -2606,14 +2589,18 @@ export class CustomFormsService {
       const source = sourceById.get(link.link)
       if (!current) throw new BadRequestException('数据源填充引用的当前字段不存在')
       if (!source) throw new BadRequestException('数据源填充引用的源字段不存在')
-      if (!this.dataSourceLinkCompatible(current, source)) {
+      if (!isDataSourceLinkCompatible(current, source)) {
         throw new BadRequestException(`「${source.label}」不能填充到「${current.label}」`)
       }
     }
     for (const parentLink of config?.childLinkFields ?? []) {
       const currentParent = currentById.get(parentLink.current)
       const sourceParent = sourceById.get(parentLink.link)
-      if (currentParent?.type !== 'sub_product' || sourceParent?.type !== 'sub_product') {
+      if (
+        !currentParent ||
+        !isSubTableMappingTarget(currentParent) ||
+        sourceParent?.type !== 'sub_product'
+      ) {
         throw new BadRequestException('数据源子表填充引用的源/目标子表不存在')
       }
       const currentChildren = new Map(
@@ -2628,7 +2615,7 @@ export class CustomFormsService {
         if (!current || !source) {
           throw new BadRequestException('数据源子表填充引用的子字段不存在')
         }
-        if (!this.dataSourceLinkCompatible(current, source)) {
+        if (!isDataSourceLinkCompatible(current, source)) {
           throw new BadRequestException(`「${source.label}」不能填充到「${current.label}」`)
         }
       }

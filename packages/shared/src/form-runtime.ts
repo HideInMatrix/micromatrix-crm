@@ -1,8 +1,30 @@
 import type { DataSourceRecordVO, FieldLinkOption, FieldVO, FormLinkScenario } from './metadata'
 
+function isWritableValueField(field: FieldVO): boolean {
+  return !['alert', 'formula', 'sub_product'].includes(field.type)
+}
+
+/** 普通字段映射只写动态字段。hidden 只控制展示，不影响映射资格。 */
+export function isFieldMappingTarget(field: FieldVO): boolean {
+  return !field.system && isWritableValueField(field)
+}
+
+export function isDataSourceMappingTarget(field: FieldVO, sourceId?: string): boolean {
+  return field.id !== sourceId && isFieldMappingTarget(field)
+}
+
+export function isSubTableMappingTarget(field: FieldVO): boolean {
+  return !field.system && field.type === 'sub_product'
+}
+
+export function isOptionLinkTarget(field: FieldVO): boolean {
+  return isFieldMappingTarget(field) && ['select', 'multiselect'].includes(field.type)
+}
+
 export interface FormRuntimeState {
   values: Record<string, unknown>
   visibleByFieldId: Record<string, boolean>
+  mappedFieldIds: Set<string>
   optionRangesByFieldId: Record<string, string[] | undefined>
 }
 
@@ -87,13 +109,15 @@ function linkedValueForTarget(targetField: FieldVO, option: FieldLinkOption): un
 export function applyFieldLinks(
   fields: FieldVO[],
   input: Record<string, unknown>,
-): Pick<FormRuntimeState, 'values' | 'optionRangesByFieldId'> {
+): Pick<FormRuntimeState, 'values' | 'optionRangesByFieldId' | 'mappedFieldIds'> {
   const values = { ...input }
   const byId = new Map(fields.map((field) => [field.id, field]))
+  const mappedFieldIds = new Set<string>()
   let optionRangesByFieldId: Record<string, string[] | undefined> = {}
 
   // AUTO 可能级联触发后续控制字段；用有界迭代收敛，配置层同时禁止环。
   for (let pass = 0; pass < Math.max(1, fields.length); pass++) {
+    mappedFieldIds.clear()
     let changed = false
     const nextRanges: Record<string, string[] | undefined> = {}
 
@@ -101,7 +125,7 @@ export function applyFieldLinks(
       const link = source.config?.linkProp
       if (!link) continue
       const target = byId.get(link.targetField)
-      if (!target) continue
+      if (!target || !isOptionLinkTarget(target)) continue
       const current = values[source.key]
       const matched = link.linkOptions.find((option) =>
         fieldLinkMatches(source, current, option.current),
@@ -113,6 +137,7 @@ export function applyFieldLinks(
         continue
       }
 
+      mappedFieldIds.add(target.id)
       const nextValue = linkedValueForTarget(target, matched)
       if (!sameOptionSet(values[target.key], nextValue)) {
         values[target.key] = nextValue
@@ -124,7 +149,26 @@ export function applyFieldLinks(
     if (!changed) break
   }
 
-  return { values, optionRangesByFieldId }
+  // 仅选中数据源记录且启用填充时，允许保留对应的隐藏目标值。
+  for (const source of fields) {
+    if (source.type !== 'data_source' || isEmptyFormValue(values[source.key])) continue
+    for (const link of source.config?.linkFields ?? []) {
+      const target = byId.get(link.current)
+      if (link.enable && target && isDataSourceMappingTarget(target, source.id))
+        mappedFieldIds.add(target.id)
+    }
+    for (const link of source.config?.childLinkFields ?? []) {
+      const target = byId.get(link.current)
+      if (
+        link.enable &&
+        target &&
+        isSubTableMappingTarget(target) &&
+        link.childLinks.some((item) => item.enable)
+      )
+        mappedFieldIds.add(target.id)
+    }
+  }
+  return { values, optionRangesByFieldId, mappedFieldIds }
 }
 
 export function evaluateFormRuntime(
@@ -185,10 +229,12 @@ export function convertLinkedFieldValue(target: FieldVO, source: FieldVO, value:
 
 /** Cordys formLink 设计器的字段可选边界；比 DATA_SOURCE 填充更严格。 */
 export function isFormLinkFieldCompatible(target: FieldVO, source: FieldVO): boolean {
-  if (target.type === 'formula' || ['sub_product', 'picture', 'attachment'].includes(target.type)) {
-    return false
-  }
-  if (['sub_product', 'picture', 'attachment'].includes(source.type)) return false
+  // 跟进计划转跟进记录时支持预填跟进内容等系统字段。
+  const writable =
+    target.module === 'followRecord' ? isWritableValueField(target) : isFieldMappingTarget(target)
+  if (!writable) return false
+  if (['picture', 'attachment'].includes(target.type)) return false
+  if (['alert', 'sub_product', 'picture', 'attachment'].includes(source.type)) return false
 
   if (target.type === 'text' || target.type === 'textarea') return true
 
@@ -234,6 +280,27 @@ export function applyFormLinkScenario(
   return output
 }
 
+export function isDataSourceLinkCompatible(target: FieldVO, source: FieldVO): boolean {
+  if (!isFieldMappingTarget(target) || source.type === 'alert' || source.type === 'sub_product')
+    return false
+  if (target.type === 'text' || target.type === 'textarea') {
+    return !['picture', 'attachment'].includes(source.type)
+  }
+  if (['number', 'currency', 'percent'].includes(target.type)) {
+    return ['number', 'currency', 'percent', 'formula'].includes(source.type)
+  }
+  if (['select', 'multiselect'].includes(target.type)) {
+    return ['select', 'multiselect', 'radio', 'checkbox'].includes(source.type)
+  }
+  if (['data_source', 'data_source_multiple'].includes(target.type)) {
+    return (
+      ['data_source', 'data_source_multiple'].includes(source.type) &&
+      target.config?.dataSourceType === source.config?.dataSourceType
+    )
+  }
+  return target.type === source.type
+}
+
 /**
  * DATA_SOURCE 选中记录后的字段填充。只处理配置允许的顶层字段和 SUB_PRODUCT 行；
  * 权限与引用存在性仍由各数据源 API / 保存 API 负责。
@@ -251,7 +318,7 @@ export function applyDataSourceRecordLinks(
   for (const link of dataSourceField.config?.linkFields ?? []) {
     if (!link.enable) continue
     const target = currentById.get(link.current)
-    if (!target) continue
+    if (!target || !isDataSourceMappingTarget(target, dataSourceField.id)) continue
     if (link.link === dataSourceField.id) {
       if (
         ['data_source', 'data_source_multiple'].includes(target.type) &&
@@ -262,7 +329,7 @@ export function applyDataSourceRecordLinks(
       continue
     }
     const source = sourceById.get(link.link)
-    if (!source) continue
+    if (!source || !isDataSourceLinkCompatible(target, source)) continue
     const linked = convertLinkedFieldValue(target, source, record.values[source.id])
     if (linked === undefined) delete values[target.key]
     else values[target.key] = linked
@@ -274,7 +341,7 @@ export function applyDataSourceRecordLinks(
     const sourceParent = sourceById.get(parentLink.link)
     if (
       !targetParent ||
-      targetParent.type !== 'sub_product' ||
+      !isSubTableMappingTarget(targetParent) ||
       sourceParent?.type !== 'sub_product'
     ) {
       continue
@@ -294,7 +361,7 @@ export function applyDataSourceRecordLinks(
         if (!childLink.enable) continue
         const target = targetChildren.get(childLink.current)
         const source = sourceChildren.get(childLink.link)
-        if (!target || !source || target.type === 'formula') continue
+        if (!target || !source || !isDataSourceLinkCompatible(target, source)) continue
         const linked = convertLinkedFieldValue(target, source, sourceRow[source.key])
         if (linked !== undefined) row[target.key] = linked
       }

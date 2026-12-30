@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import {
+  isDataSourceLinkCompatible,
+  isDataSourceMappingTarget,
+  isSubTableMappingTarget,
+  mappingFieldLabel,
+} from '@micromatrix/shared'
 import type {
   DataSourceLinkField,
   DataSourceSubFieldLinkField,
@@ -24,15 +30,11 @@ const loading = ref(false)
 const currentTopFields = computed(() =>
   props.fields.filter(
     (field) =>
-      !field.system &&
-      !field.hidden &&
-      field.id !== props.currentFieldId &&
-      !['formula', 'sub_product'].includes(field.type),
+      isDataSourceMappingTarget(field, props.currentFieldId) &&
+      sourceFields.value.some((source) => isDataSourceLinkCompatible(field, source)),
   ),
 )
-const currentSubTables = computed(() =>
-  props.fields.filter((field) => !field.system && !field.hidden && field.type === 'sub_product'),
-)
+const currentSubTables = computed(() => props.fields.filter(isSubTableMappingTarget))
 const sourceSubTables = computed(() =>
   sourceFields.value.filter((field) => field.type === 'sub_product'),
 )
@@ -67,30 +69,9 @@ watch(
   { immediate: true },
 )
 
-function compatible(target: FieldVO, source: FieldVO) {
-  if (target.type === 'text' || target.type === 'textarea') {
-    return !['sub_product', 'picture', 'attachment'].includes(source.type)
-  }
-  if (['number', 'currency', 'percent'].includes(target.type)) {
-    return ['number', 'currency', 'percent', 'formula'].includes(source.type)
-  }
-  if (['select', 'multiselect'].includes(target.type)) {
-    return ['select', 'multiselect', 'radio', 'checkbox'].includes(source.type)
-  }
-  if (['data_source', 'data_source_multiple'].includes(target.type)) {
-    return (
-      ['data_source', 'data_source_multiple'].includes(source.type) &&
-      target.config?.dataSourceType === source.config?.dataSourceType
-    )
-  }
-  return target.type === source.type
-}
-
 function sourceCandidates(target?: FieldVO) {
   if (!target) return sourceFields.value.filter((field) => field.type !== 'sub_product')
-  return sourceFields.value.filter(
-    (field) => field.type !== 'sub_product' && compatible(target, field),
-  )
+  return sourceFields.value.filter((field) => isDataSourceLinkCompatible(target, field))
 }
 
 function topTarget(link: DataSourceLinkField) {
@@ -163,13 +144,18 @@ function changeSourceParent(link: DataSourceSubFieldLinkField, id: string) {
 
 function childSourceCandidates(parentLink: DataSourceSubFieldLinkField, target?: FieldVO) {
   const fields = sourceParent(parentLink)?.subFields ?? []
-  return target ? fields.filter((field) => compatible(target, field)) : fields
+  return target ? fields.filter((field) => isDataSourceLinkCompatible(target, field)) : fields
+}
+
+function childTargets(parentLink: DataSourceSubFieldLinkField) {
+  const sources = sourceParent(parentLink)?.subFields ?? []
+  return (targetParent(parentLink)?.subFields ?? []).filter((target) =>
+    sources.some((source) => isDataSourceLinkCompatible(target, source)),
+  )
 }
 
 function addChildLink(parentLink: DataSourceSubFieldLinkField) {
-  const target = (targetParent(parentLink)?.subFields ?? []).find(
-    (field) => field.type !== 'formula',
-  )
+  const target = childTargets(parentLink)[0]
   if (!target) return
   const source = childSourceCandidates(parentLink, target)[0]
   if (!source) return
@@ -262,7 +248,7 @@ function changeChildTarget(
           <el-option
             v-for="field in currentTopFields"
             :key="field.id"
-            :label="field.label"
+            :label="mappingFieldLabel(field)"
             :value="field.id"
           />
         </el-select>
@@ -271,7 +257,7 @@ function changeChildTarget(
           <el-option
             v-for="field in sourceCandidates(topTarget(link))"
             :key="field.id"
-            :label="field.label"
+            :label="mappingFieldLabel(field)"
             :value="field.id"
           />
         </el-select>
@@ -319,7 +305,7 @@ function changeChildTarget(
             <el-option
               v-for="field in currentSubTables"
               :key="field.id"
-              :label="field.label"
+              :label="mappingFieldLabel(field)"
               :value="field.id"
             />
           </el-select>
@@ -332,7 +318,7 @@ function changeChildTarget(
             <el-option
               v-for="field in sourceSubTables"
               :key="field.id"
-              :label="field.label"
+              :label="mappingFieldLabel(field)"
               :value="field.id"
             />
           </el-select>
@@ -357,11 +343,9 @@ function changeChildTarget(
               @update:model-value="changeChildTarget(parentLink, childLink, $event)"
             >
               <el-option
-                v-for="field in targetParent(parentLink)?.subFields?.filter(
-                  (item) => item.type !== 'formula',
-                ) ?? []"
+                v-for="field in childTargets(parentLink)"
                 :key="field.id"
-                :label="field.label"
+                :label="mappingFieldLabel(field)"
                 :value="field.id"
               />
             </el-select>
@@ -375,7 +359,7 @@ function changeChildTarget(
                   ),
                 )"
                 :key="field.id"
-                :label="field.label"
+                :label="mappingFieldLabel(field)"
                 :value="field.id"
               />
             </el-select>

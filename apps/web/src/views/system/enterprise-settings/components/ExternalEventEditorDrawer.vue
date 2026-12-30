@@ -4,6 +4,7 @@ import {
   EXTERNAL_EVENT_LEAD_PHONE_FIELD_KEY,
   EXTERNAL_EVENT_LEAD_POOL_FIELD_KEY,
   externalEventWritableFormFields,
+  mappingFieldLabel,
 } from '@micromatrix/shared'
 import type {
   ExternalEventTemplateInput,
@@ -681,7 +682,7 @@ async function preview() {
                     )"
                     :key="f.id"
                     :value="f.key"
-                    :label="`${f.label}${f.hidden ? '（已隐藏）' : ''}${f.required ? '（必填）' : ''}（${f.key}）`"
+                    :label="`${mappingFieldLabel(f)}${f.required ? '（必填）' : ''}（${f.key}）`"
                   />
                 </el-option-group>
                 <el-option-group
